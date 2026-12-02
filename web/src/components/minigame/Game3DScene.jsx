@@ -13,7 +13,7 @@ const TARGET_Z = -13;
 //   player  +90deg -> nose away from the camera (-Z)
 //   enemy   -90deg -> nose toward the player (+Z)
 // If a replacement model faces the other way, flip the sign here only.
-const MODEL_YAW = { player: Math.PI / 2, enemy: -Math.PI / 2 };
+const MODEL_YAW = { player: Math.PI / 2, enemy: Math.PI / 2 };
 
 const TARGET_X = [-5.2, -1.75, 1.75, 5.2];
 const TARGET_Y = [1.45, 1.75, 1.75, 1.45];

@@ -1,0 +1,1 @@
+import{h as e}from"./index-LD8fsnFN.js";var t=e;export{t as errorComponent};

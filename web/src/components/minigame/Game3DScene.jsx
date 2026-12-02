@@ -1475,13 +1475,14 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
           if (atk.phase === "cobra-pull") {
             // Cobra: 120 deg/s nose-up authority, speed bleeding off with the
             // rising angle of attack. Ported from CobraAttackManeuver.
-            atk.pitch = Math.min(110, atk.pitch + 120 * dt);
+            // 14 steps of 15 deg = 210 deg: the nose sweeps past vertical and ends up pointing back at the player.
+            atk.pitch = Math.min(210, atk.pitch + 150 * dt);
             atk.speed = Math.max(1.6, atk.speed - 4.5 * dt);
             tg.position.z -= atk.speed * dt;
             tg.position.y += Math.sin((atk.pitch * Math.PI) / 180) * dt * 0.5;
             _pitchEuler.set((atk.pitch * Math.PI) / 180, Math.sin(t * 0.7) * 0.04, -0.12 * atk.side);
             tg.quaternion.setFromEuler(_pitchEuler);
-            if (atk.pitch >= 110) { atk.phase = "cobra-aim"; atk.t0 = t; }
+            if (atk.pitch >= 210) { atk.phase = "cobra-aim"; atk.t0 = t; }
           } else if (atk.phase === "cobra-aim") {
             // Nose is over the top: lock it onto the player and fire.
             _tangent.copy(jet.position).sub(tg.position);

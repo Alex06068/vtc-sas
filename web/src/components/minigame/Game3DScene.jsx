@@ -1086,8 +1086,8 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       }
 
       const returnCtrl = behind.clone().lerp(base, 0.5);
-      returnCtrl.y += 2.4;
-      returnCtrl.x += 3.5;
+      returnCtrl.y += 4.2;   // extension: climb away before rejoining
+      returnCtrl.x += 4.6;
       t.userData.attack = {
         phase: "run",
         t0: clock.elapsedTime,

@@ -1,5 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 const TARGET_COUNT = 4;
 const TARGET_Z = -13;
@@ -278,6 +282,21 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     mount.appendChild(renderer.domElement);
+
+    // Bloom post-processing: energy in the explosions and engine glows starts to
+    // bleed like real light. Kept optional so an older GPU still gets the game.
+    let composer = null;
+    let bloomPass = null;
+    try {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.55, 0.7, 0.85);
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    } catch (err) {
+      composer = null;
+      console.warn("[minigame] post-processing unavailable, rendering directly", err);
+    }
     renderer.domElement.style.touchAction = "none";
     renderer.domElement.style.cursor = "grab";
 
@@ -286,6 +305,13 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     let orbitPhi = 0.08;
     const orbitR = 9.5;
     const orbitCenter = new THREE.Vector3(0, 0.6, -4);
+    // Damped camera state: the camera eases toward the orbit target instead of
+    // snapping, which removes the jerk when the user drags or a cue fires.
+    const camPosSmooth = new THREE.Vector3();
+    const camLookSmooth = new THREE.Vector3();
+    const _camTarget = new THREE.Vector3();
+    const _camLookAt = new THREE.Vector3();
+    let camInit = false;
     let cameraCue = null;
     let dragging = false;
     let lastPX = 0;
@@ -526,6 +552,91 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     const vfxRingTex = makeRingTex();
     const _grav = new THREE.Vector3(0, -0.0009, 0);
 
+    // ------------------------------------------------------------------
+    // Rapier physics — real rigid bodies for explosion debris, loaded
+    // lazily so the scene still works if the WASM cannot be fetched.
+    // ------------------------------------------------------------------
+    let RAPIER = null;
+    let physWorld = null;
+    const debris = [];
+    const debrisGeo = new THREE.BoxGeometry(0.075, 0.075, 0.075);
+    (async () => {
+      try {
+        const mod = await import("@dimforge/rapier3d-compat");
+        RAPIER = mod.default ?? mod;
+        await RAPIER.init();
+        physWorld = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+      } catch (err) {
+        console.warn("[minigame] physics engine unavailable, visual effects only", err);
+      }
+    })();
+
+    function spawnDebris(pos, color) {
+      if (!physWorld || !RAPIER) return;
+      for (let i = 0; i < 10; i++) {
+        const material = new THREE.MeshStandardMaterial({
+          color,
+          metalness: 0.65,
+          roughness: 0.35,
+          transparent: true,
+          opacity: 1,
+        });
+        const mesh = new THREE.Mesh(debrisGeo, material);
+        mesh.castShadow = true;
+        mesh.position.set(pos.x, pos.y, pos.z);
+        scene.add(mesh);
+        const body = physWorld.createRigidBody(
+          RAPIER.RigidBodyDesc.dynamic()
+            .setTranslation(pos.x, pos.y, pos.z)
+            .setLinearDamping(0.2)
+            .setAngularDamping(0.35)
+        );
+        physWorld.createCollider(
+          RAPIER.ColliderDesc.cuboid(0.037, 0.037, 0.037).setRestitution(0.45).setFriction(0.7),
+          body
+        );
+        body.setLinvel(
+          { x: (Math.random() - 0.5) * 6, y: 1.5 + Math.random() * 5, z: (Math.random() - 0.5) * 6 },
+          true
+        );
+        body.setAngvel(
+          { x: (Math.random() - 0.5) * 12, y: (Math.random() - 0.5) * 12, z: (Math.random() - 0.5) * 12 },
+          true
+        );
+        debris.push({ mesh, body, life: 0, max: 2.4 });
+      }
+    }
+
+    // Fixed timestep for the physics world (deterministic, stutter-free),
+    // while visuals keep using the real frame delta.
+    const FIXED_DT = 1 / 120;
+    let physAcc = 0;
+    function stepPhysics(frameDt) {
+      if (!physWorld) return;
+      physAcc = Math.min(physAcc + frameDt, 0.15);
+      let steps = 0;
+      while (physAcc >= FIXED_DT && steps < 6) {
+        physWorld.step();
+        physAcc -= FIXED_DT;
+        steps += 1;
+      }
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const d = debris[i];
+        d.life += frameDt;
+        const t = d.body.translation();
+        d.mesh.position.set(t.x, t.y, t.z);
+        const q = d.body.rotation();
+        d.mesh.quaternion.set(q.x, q.y, q.z, q.w);
+        d.mesh.material.opacity = Math.max(0, 1 - d.life / d.max);
+        if (d.life >= d.max || t.y < -14) {
+          scene.remove(d.mesh);
+          d.mesh.material.dispose();
+          physWorld.removeRigidBody(d.body);
+          debris.splice(i, 1);
+        }
+      }
+    }
+
     function explode(pos, correct) {
       const exp = new THREE.Group();
       const flashColor = correct ? 0x66ff88 : 0xff5a3c;
@@ -589,6 +700,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       exp.userData = { flash, glow, ring, pts, pVel, smoke, sVel, life: 0, max: 0.95 };
       scene.add(exp);
       explosions.push(exp);
+      spawnDebris(pos, flashColor);
     }
 
     // Shared, reusable missile resources — created once, never per shot
@@ -900,6 +1012,8 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
         perf.degraded = true;
         renderer.setPixelRatio(1);
         renderer.shadowMap.enabled = false;
+        if (bloomPass) bloomPass.enabled = false;
+        composer?.setSize(width, height);
         scene.traverse((obj) => {
           if (!obj.isMesh) return;
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -1181,10 +1295,23 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       } else {
         shakeAmt = 0;
       }
-      camera.position.set(desX + swayX + sx, desY + swayY + sy, desZ);
-      camera.lookAt(lookX, lookY, lookZ);
+      // Damped follow: exponential smoothing that is frame-rate independent.
+      const camDamp = 1 - Math.pow(0.0009, dt);
+      _camTarget.set(desX + swayX + sx, desY + swayY + sy, desZ);
+      _camLookAt.set(lookX, lookY, lookZ);
+      if (!camInit) {
+        camPosSmooth.copy(_camTarget);
+        camLookSmooth.copy(_camLookAt);
+        camInit = true;
+      }
+      camPosSmooth.lerp(_camTarget, camDamp);
+      camLookSmooth.lerp(_camLookAt, camDamp);
+      camera.position.copy(camPosSmooth);
+      camera.lookAt(camLookSmooth);
 
-      renderer.render(scene, camera);
+      stepPhysics(dt);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
       qualityTick(dt);
     }
     // setAnimationLoop is tied to the display refresh (vsync), which keeps the
@@ -1197,12 +1324,22 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
+      composer?.setSize(width, height);
+      bloomPass?.setSize(width, height);
     });
     ro.observe(mount);
 
     return () => {
       renderer.setAnimationLoop(null);
       ro.disconnect();
+      debris.forEach((d) => {
+        scene.remove(d.mesh);
+        d.mesh.material.dispose();
+      });
+      debris.length = 0;
+      physWorld?.free?.();
+      physWorld = null;
+      composer?.dispose?.();
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);

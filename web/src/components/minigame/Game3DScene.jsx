@@ -1060,15 +1060,30 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       const base = new THREE.Vector3(TARGET_X[i], TARGET_Y[i], TARGET_Z);
       const side = Math.sign(start.x - jet.position.x) || 1;
 
-      // The attack run is a C, not a straight line: pull the nose up, accelerate,
-      // arc over the player, then settle behind them.
-      //   p0 start -> p1 climb (nose up) -> p2 apex (above/side) -> p3 behind
-      const climb = start.clone().add(new THREE.Vector3(side * 0.6, 3.6, -0.6));
-      const apex = new THREE.Vector3(
-        jet.position.x + side * 6.2,
-        Math.max(start.y, 1.4) + 4.0,
-        (start.z + behind.z) * 0.5
-      );
+      // Two authentic BFM attack patterns, picked at random:
+      //   high yo-yo  — zoom up out of plane, trade speed for height, then drop
+      //                 back down into lag pursuit and roll onto the six.
+      //   low yo-yo   — dive to trade height for speed, then pull up behind the
+      //                 player and close the gap.
+      // Both end in lead pursuit (nose ahead of the target) before the shot.
+      const pattern = Math.random() < 0.5 ? "high" : "low";
+      let p1;
+      let p2;
+      if (pattern === "high") {
+        p1 = start.clone().add(new THREE.Vector3(side * 0.4, 4.8, -1.6));       // nose up, out of plane
+        p2 = new THREE.Vector3(
+          jet.position.x + side * 4.6,
+          Math.max(start.y, 1.4) + 5.4,
+          behind.z - 7.0
+        );                                                                       // top of the yo-yo
+      } else {
+        p1 = start.clone().add(new THREE.Vector3(side * 0.8, -2.8, -2.4));      // nose down, build speed
+        p2 = new THREE.Vector3(
+          jet.position.x + side * 3.2,
+          0.35,
+          behind.z - 5.0
+        );                                                                       // pull-up behind the target
+      }
 
       const returnCtrl = behind.clone().lerp(base, 0.5);
       returnCtrl.y += 2.4;
@@ -1076,11 +1091,12 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       t.userData.attack = {
         phase: "run",
         t0: clock.elapsedTime,
-        runDur: 1.55,
+        pattern,
+        runDur: pattern === "high" ? 1.55 : 1.35,
         returnDur: 0.85,
         p0: start,
-        p1: climb,
-        p2: apex,
+        p1,
+        p2,
         p3: behind,
         side,
         behindPos: behind,

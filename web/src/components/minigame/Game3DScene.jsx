@@ -890,6 +890,23 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     // scratch vectors to avoid per-frame allocations
     const _dir = new THREE.Vector3();
     const _tangent = new THREE.Vector3();
+    const _tangent2 = new THREE.Vector3();
+    const WORLD_UP = new THREE.Vector3(0, 1, 0);
+    const ALT_UP = new THREE.Vector3(0, 0, 1);
+
+    // Point an aircraft along `dir`. lookAt is unstable when the heading is
+    // almost vertical (up vector parallel to the heading) - that produced the
+    // unwanted 360-degree spin during a steep climb - so swap the reference
+    // "up" axis in that case.
+    function orientAlong(obj, dir, roll = 0) {
+      _tangent2.copy(dir);
+      if (_tangent2.lengthSq() < 1e-8) return;
+      _tangent2.normalize();
+      obj.up.copy(Math.abs(_tangent2.y) > 0.96 ? ALT_UP : WORLD_UP);
+      _lookAt.copy(obj.position).add(_tangent2);
+      obj.lookAt(_lookAt);
+      if (roll) obj.rotateZ(roll);
+    }
     const _lookAt = new THREE.Vector3();
     const _fwd = new THREE.Vector3(0, 0, -1);
 
@@ -1062,30 +1079,37 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       const base = new THREE.Vector3(TARGET_X[i], TARGET_Y[i], TARGET_Z);
       const side = Math.sign(start.x - jet.position.x) || 1;
 
-      // Two authentic BFM attack patterns, picked at random:
-      //   high yo-yo  — zoom up out of plane, trade speed for height, then drop
-      //                 back down into lag pursuit and roll onto the six.
-      //   low yo-yo   — dive to trade height for speed, then pull up behind the
-      //                 player and close the gap.
-      // Both end in lead pursuit (nose ahead of the target) before the shot.
-      const pattern = Math.random() < 0.5 ? "high" : "low";
-      let p1;
-      let p2;
-      if (pattern === "high") {
-        p1 = start.clone().add(new THREE.Vector3(side * 0.4, 4.8, -1.6));       // nose up, out of plane
-        p2 = new THREE.Vector3(
-          jet.position.x + side * 4.6,
-          Math.max(start.y, 1.4) + 5.4,
-          behind.z - 7.0
-        );                                                                       // top of the yo-yo
-      } else {
-        p1 = start.clone().add(new THREE.Vector3(side * 0.8, -2.8, -2.4));      // nose down, build speed
-        p2 = new THREE.Vector3(
-          jet.position.x + side * 3.2,
-          0.35,
-          behind.z - 5.0
-        );                                                                       // pull-up behind the target
-      }
+      // ------------------------------------------------------------------
+      // Attack manoeuvre library (real BFM vocabulary). Each entry is a cubic
+      // Bézier: start -> entry point -> apex -> firing position behind the
+      // player. `dur` = seconds, `energy` = easing exponent (higher bleeds
+      // speed first), `roll` = how much bank/roll is applied during the pass.
+      //   p1 = start + [side*x, y, z]      p2 = jet.x + side*x, height, z
+      // ------------------------------------------------------------------
+      const table = {
+        "high-yoyo":   { p1: [0.4, 4.8, -1.6],  ap: [4.6, 5.4, -7.0], dur: 1.55, energy: 1.45, roll: 0.55 },
+        "low-yoyo":    { p1: [0.8, -2.8, -2.4], ap: [3.2, -0.9, -5.0], dur: 1.35, energy: 0.92, roll: 0.45 },
+        "immelmann":   { p1: [0.2, 5.8, -0.6],  ap: [-2.8, 4.4, -6.0], dur: 1.70, energy: 1.25, roll: 1.55 },
+        "split-s":     { p1: [0.3, -3.4, -1.2], ap: [2.4, -1.6, -6.4], dur: 1.40, energy: 0.88, roll: -1.55 },
+        "barrel-roll": { p1: [1.6, 2.6, -2.0],  ap: [3.8, 2.2, -5.6],  dur: 1.60, energy: 1.10, roll: 3.10 },
+        "chandelle":   { p1: [2.6, 3.4, -1.0],  ap: [2.0, 3.0, -5.2],  dur: 1.75, energy: 1.30, roll: 0.80 },
+        "slice":       { p1: [0.6, -1.8, -3.0], ap: [1.6, 1.8, -4.4],  dur: 1.30, energy: 0.85, roll: 0.40 },
+        "zoom-climb":  { p1: [0.2, 6.4, -0.4],  ap: [2.6, 6.0, -6.8],  dur: 1.60, energy: 1.55, roll: 0.30 },
+        "scissors":    { p1: [-2.4, 1.8, -1.8], ap: [-1.8, 1.2, -5.0], dur: 1.50, energy: 1.00, roll: -0.90 },
+        "break-turn":  { p1: [3.2, 1.2, -1.4],  ap: [1.2, 0.8, -4.6],  dur: 1.45, energy: 1.15, roll: 0.70 },
+        "lag-pursuit": { p1: [1.2, 0.6, -3.2],  ap: [2.8, 0.4, -4.2],  dur: 1.40, energy: 1.05, roll: 0.35 },
+        "lead-snap":   { p1: [0.8, 1.4, -3.8],  ap: [1.4, 1.0, -3.2],  dur: 1.25, energy: 0.80, roll: 0.50 },
+      };
+      const ids = Object.keys(table);
+      const maneuver = ids[(Math.random() * ids.length) | 0];
+      const spec = table[maneuver];
+
+      const p1 = start.clone().add(new THREE.Vector3(side * spec.p1[0], spec.p1[1], spec.p1[2]));
+      const p2 = new THREE.Vector3(
+        jet.position.x + side * spec.ap[0],
+        Math.max(start.y, 1.2) + spec.ap[1],
+        behind.z + spec.ap[2]
+      );
 
       const returnCtrl = behind.clone().lerp(base, 0.5);
       returnCtrl.y += 4.2;   // extension: climb away before rejoining
@@ -1093,8 +1117,10 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       t.userData.attack = {
         phase: "run",
         t0: clock.elapsedTime,
-        pattern,
-        runDur: pattern === "high" ? 1.55 : 1.35,
+        maneuver,
+        runDur: spec.dur,
+        energy: spec.energy,
+        rollAmt: spec.roll,
         returnDur: 0.85,
         p0: start,
         p1,
@@ -1337,7 +1363,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
             // Energy profile: a high yo-yo bleeds speed on the climb and
             // accelerates through the dive; a low yo-yo builds speed first and
             // spends it on the pull-up behind the target.
-            const u = Math.pow(k, atk.pattern === "high" ? 1.45 : 0.92);
+            const u = Math.pow(k, atk.energy);
             const iu = 1 - u;
             const p0 = atk.p0, p1 = atk.p1, p2 = atk.p2, p3 = atk.p3;
             tg.position.set(
@@ -1351,17 +1377,12 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
               3 * iu * iu * (p1.y - p0.y) + 6 * iu * u * (p2.y - p1.y) + 3 * u * u * (p3.y - p2.y),
               3 * iu * iu * (p1.z - p0.z) + 6 * iu * u * (p2.z - p1.z) + 3 * u * u * (p3.z - p2.z)
             );
-            if (_tangent.lengthSq() > 1e-6) {
-              _lookAt.copy(tg.position).add(_tangent);
-              tg.lookAt(_lookAt);
-              tg.rotateZ(-0.55 * atk.side * Math.sin(Math.PI * k)); // bank into the C
-            }
+            orientAlong(tg, _tangent, -atk.rollAmt * atk.side * Math.sin(Math.PI * k));
             if (k >= 1) { atk.phase = "fire"; atk.t0 = t; enemyFire(tg.position); }
           } else if (atk.phase === "fire") {
             tg.position.copy(atk.behindPos);
-            _lookAt.copy(jet.position);
-            tg.lookAt(_lookAt);
-            tg.rotateZ(-0.18 * atk.side);
+            _tangent.copy(jet.position).sub(tg.position);
+            orientAlong(tg, _tangent, -0.18 * atk.side);
             if (a > 0.45) { atk.phase = "return"; atk.t0 = t; atk.startPos = tg.position.clone(); }
           } else if (atk.phase === "return") {
             const k = Math.min(1, a / atk.returnDur);
@@ -1380,11 +1401,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
               2 * u * (c.y - s.y) + 2 * e * (b.y - c.y),
               2 * u * (c.z - s.z) + 2 * e * (b.z - c.z)
             );
-            if (_tangent.lengthSq() > 1e-6) {
-              _lookAt.copy(tg.position).add(_tangent);
-              tg.lookAt(_lookAt);
-              tg.rotateZ(0.3 * atk.side * Math.sin(Math.PI * k)); // bank through the turn
-            }
+            orientAlong(tg, _tangent, 0.3 * atk.side * Math.sin(Math.PI * k));
             if (k >= 1) {
               tg.position.copy(atk.base);
               tg.userData.posX = atk.base.x;

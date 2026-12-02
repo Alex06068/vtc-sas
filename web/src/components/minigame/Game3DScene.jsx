@@ -4,6 +4,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const TARGET_COUNT = 4;
 const TARGET_Z = -13;
@@ -355,10 +356,63 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     dir.shadow.normalBias = 0.02;
     scene.add(dir);
 
-    // Player F-15EX (centered, clearly visible)
-    const jet = buildF15EX();
+    // Player aircraft. A procedural F-15EX is built immediately so the scene is
+    // never empty; if `web/public/models/jet.glb` exists it replaces it on load.
+    const jet = new THREE.Group();
+    const proceduralChassis = buildF15EX();
+    jet.add(proceduralChassis);
     jet.position.set(0, 0.35, 1.4);
     scene.add(jet);
+
+    let jetMixer = null;
+    const disposeTree = (root) => {
+      root.traverse((o) => {
+        if (o.geometry) o.geometry.dispose?.();
+        const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        mats.forEach((m) => m.dispose?.());
+      });
+    };
+    new GLTFLoader().load(
+      "/models/jet.glb",
+      (gltf) => {
+        const model = gltf.scene;
+        model.updateMatrixWorld(true);
+        // Normalise: scale so the longest side is ~2.9 units (the old jet size),
+        // then re-centre it on the group origin.
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        const scale = 2.9 / Math.max(size.x, size.y, size.z || 1);
+        model.scale.setScalar(scale);
+        model.updateMatrixWorld(true);
+        const scaledBox = new THREE.Box3().setFromObject(model);
+        const center = scaledBox.getCenter(new THREE.Vector3());
+        model.position.sub(center);
+        // Most flight models face +Z; the game flies toward -Z.
+        model.rotation.y = Math.PI;
+        model.traverse((child) => {
+          if (!child.isMesh) return;
+          child.castShadow = true;
+          child.receiveShadow = true;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => {
+            if (!m) return;
+            m.envMapIntensity = 1.15;
+            m.needsUpdate = true;
+          });
+        });
+        jet.remove(proceduralChassis);
+        disposeTree(proceduralChassis);
+        jet.userData.glows = [];
+        jet.add(model);
+        if (gltf.animations && gltf.animations.length) {
+          jetMixer = new THREE.AnimationMixer(model);
+          gltf.animations.forEach((clip) => jetMixer.clipAction(clip).play());
+        }
+      },
+      undefined,
+      // No model file: keep the procedural aircraft, no console noise.
+      () => {}
+    );
 
     // Muzzle flash at the nose (additive glow)
     const muzzle = new THREE.Mesh(
@@ -1025,6 +1079,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     function animate() {
       const dt = Math.min(0.05, clock.getDelta());
       const t = clock.elapsedTime;
+      if (jetMixer) jetMixer.update(dt);
 
       // Smoothly ease the jet toward the target bank, then relax back to neutral
       const ease = 1 - Math.pow(0.0015, dt);

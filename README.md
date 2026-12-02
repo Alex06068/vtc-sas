@@ -1,4 +1,4 @@
-# VTC 智慧學業排程系統（VTC-SAS）
+﻿# VTC 智慧學業排程系統（VTC-SAS）
 
 一站式學生學業平台：課程、作業、考勤、AI 學習助理與日曆集中在同一個網站，
 不用再逐個 Moodle 頁面和 Excel 表格去查。
@@ -117,8 +117,8 @@ AI 助理需要把 `backend/.env.example` 複製成 `backend/.env` 並填上 `DE
 | 成員 | 負責範圍 |
 |---|---|
 | Ting Ka Chun | 雲端架構、AI 解析、排程演算法 |
-| Tsoi Kai Shing | 前端介面、Android 打包、Chrome 擴充功能 |
-| Yan Kit Fai | 報告、測試、文件、後端支援 |
+| 蔡繼晟（Tsoi Kai Shing） | 前端介面、Android 打包、Chrome 擴充功能 |
+| 殷杰輝（Yan Kit Fai） | 報告、測試、文件、後端支援 |
 
 指導老師：李嘉杰先生（Mr. Li Ka Kit）
 

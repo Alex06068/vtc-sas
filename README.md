@@ -14,3 +14,8 @@ For a local demo of the Moodle UI, database seed, calendar and chatbot, see [APP
 ├─ frontend\            ← 旧的静态页面（Moodle 风格，备用）
 ├─ MERGE.md             ← 合并说明：哪部分是谁的
 └─ 启动服务器.bat        ← 只启动后端时用
+
+
+             Email	                     Password
+Student	/student1@example.com	         /student1
+Teacher	/teacher1@example.com	         /teacher1

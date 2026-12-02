@@ -1,1 +1,0 @@
-import{h as e}from"./index-Dc5lsNd_.js";var t=e;export{t as errorComponent};

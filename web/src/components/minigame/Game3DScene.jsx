@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -1220,6 +1220,28 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       }
     });
 
+    // ---------------------------------------------------------------- debug
+    // Open /minigame?debug=1 to get a live overlay: fps, draw calls, the
+    // attacking manoeuvre, and how close each enemy gets to the camera.
+    const debugOn = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
+    let debugEl = null;
+    const debugErrors = [];
+    if (debugOn) {
+      debugEl = document.createElement("pre");
+      debugEl.style.cssText =
+        "position:absolute;left:8px;bottom:8px;z-index:40;margin:0;padding:8px 10px;" +
+        "font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#9ef;background:rgba(3,10,20,.72);" +
+        "border:1px solid rgba(120,220,255,.35);border-radius:8px;pointer-events:none;white-space:pre";
+      mount.appendChild(debugEl);
+      window.addEventListener("error", (e) => {
+        debugErrors.push(String(e.message || "error").slice(0, 120));
+        if (debugErrors.length > 3) debugErrors.shift();
+      });
+    }
+    let dbgFrames = 0;
+    let dbgTime = 0;
+    let dbgFps = 0;
+
     const clock = new THREE.Clock();
     // Adaptive quality: if the device cannot hold ~45 fps, drop resolution and
     // shadows once instead of stuttering through the whole quiz.
@@ -1569,6 +1591,33 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       camera.position.copy(camPosSmooth);
       camera.lookAt(camLookSmooth);
 
+      if (debugOn && debugEl) {
+        dbgFrames += 1;
+        dbgTime += dt;
+        if (dbgTime >= 0.5) {
+          dbgFps = Math.round(dbgFrames / dbgTime);
+          dbgFrames = 0;
+          dbgTime = 0;
+          let closest = Infinity;
+          let closestName = "-";
+          targets.forEach((tg, idx) => {
+            const d = tg.position.distanceTo(camera.position);
+            if (d < closest) { closest = d; closestName = String.fromCharCode(65 + idx); }
+          });
+          const attacker = targets.find((tg) => tg.userData.attack)?.userData.attack;
+          debugEl.textContent = [
+            `fps        ${dbgFps}`,
+            `calls/tris ${renderer.info.render.calls} / ${renderer.info.render.triangles}`,
+            `pixelRatio ${renderer.getPixelRatio().toFixed(2)}`,
+            `bloom      ${bloomPass?.enabled ?? false}   shadows ${renderer.shadowMap.enabled}`,
+            `nearest    ${closestName} @ ${closest.toFixed(1)}u`,
+            `manoeuvre  ${attacker ? attacker.maneuver + " / " + attacker.phase : "-"}`,
+            `lane       ${jetPosX.toFixed(2)} (vel ${jetVelX.toFixed(1)})`,
+            debugErrors.length ? `errors     ${debugErrors.join(" | ")}` : "errors     none",
+          ].join("\n");
+        }
+      }
+
       stepPhysics(dt);
       if (composer) composer.render();
       else renderer.render(scene, camera);
@@ -1591,6 +1640,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
 
     return () => {
       renderer.setAnimationLoop(null);
+      debugEl?.remove();
       ro.disconnect();
       debris.forEach((d) => {
         scene.remove(d.mesh);

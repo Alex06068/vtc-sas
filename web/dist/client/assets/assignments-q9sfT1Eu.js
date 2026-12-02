@@ -1,0 +1,1 @@
+import{i as e,n as t,r as n,t as r}from"./parseISO-G1yI7bcJ.js";var i=[`Submitted`,`Graded`];function a(e){return t(r(e),`MMM d, EEEE`,{locale:n})}function o(t,n){return e(r(t),n)}function s(e){return e<0?`${Math.abs(e)} day${Math.abs(e)===1?``:`s`} overdue`:e===0?`Due today`:`${e} day${e===1?``:`s`} left`}export{a as i,s as n,o as r,i as t};

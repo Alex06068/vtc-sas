@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" data-precedence="default"/><link rel="stylesheet" href="/assets/index-CuWj1BKj.css" data-precedence="default"/><title>VTC-SAS · Smart Academic Scheduler</title><meta name="description" content="Courses, assignments, attendance and a study assistant — all in one student portal."/><link rel="modulepreload" href="/assets/index-BLyh0khe.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/localClient-DzX6YCrc.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/dist-BthfQfwb.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/utils-FREdMtAG.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/dist-Xdu540Lp.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/_app-h4n85POH.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/bell-C34lHBQ9.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/clipboard-list-UMl3gWhz.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/check-CBo06s2z.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/dist-BkD-orJH.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/dist-BcE0HmCc.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/dist-CcktkLDF.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/message-square-EBg_oSnT.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/log-in-B3_yk3h1.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/log-out-D41f500I.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/user-4d-bECme.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/dist-7B79km2P.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/Combination-VN6W_K76.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/dist-B0Tm8Nm9.js" fetchPriority="low"/><link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/></head><body data-react-root="true"><!--$--><!--$--><!--/$--><!--/$--><section aria-label="Notifications alt+T" tabindex="-1" aria-live="polite" aria-relevant="additions text" aria-atomic="false"></section><script data-tsr-stream-part="">(self.$R=self.$R||{})["tsr"]=[];self.$_TSR={h(){this.hydrated=!0,this.c()},e(){this.streamEnded=!0,this.c()},c(){this.hydrated&&this.streamEnded&&(delete self.$_TSR,delete self.$R.tsr)},p(e){this.initialized?e():this.buffer.push(e)},buffer:[]};$_TSR.router=($R=>$R[0]={manifest:$R[1]={routes:$R[2]={__root__:$R[3]={preloads:$R[4]=["/assets/index-BLyh0khe.js","/assets/localClient-DzX6YCrc.js","/assets/dist-BthfQfwb.js","/assets/utils-FREdMtAG.js","/assets/dist-Xdu540Lp.js"],scripts:$R[5]=[$R[6]={attrs:$R[7]={type:"module",async:!0,src:"/assets/index-BLyh0khe.js"}}]},"/_app":$R[8]={preloads:$R[9]=["/assets/_app-h4n85POH.js","/assets/bell-C34lHBQ9.js","/assets/clipboard-list-UMl3gWhz.js","/assets/check-CBo06s2z.js","/assets/dist-BkD-orJH.js","/assets/dist-BcE0HmCc.js","/assets/dist-CcktkLDF.js","/assets/message-square-EBg_oSnT.js","/assets/log-in-B3_yk3h1.js","/assets/log-out-D41f500I.js","/assets/user-4d-bECme.js","/assets/dist-7B79km2P.js","/assets/Combination-VN6W_K76.js","/assets/dist-B0Tm8Nm9.js"]}}},matches:$R[10]=[$R[11]={i:"__root__#",u:1796211191240,s:"success",ssr:!0},$R[12]={i:"#_app#",u:1796211191240,s:"pending",ssr:!1}],dehydratedData:$R[13]={query:$R[14]={stream:$R[15]=($R[16]=(stream) => new ReadableStream({ start(controller) {
+	stream.on({
+		next(value) {
+			try {
+				controller.enqueue(value);
+			} catch (_error) {}
+		},
+		throw(value) {
+			controller.error(value);
+		},
+		return() {
+			try {
+				controller.close();
+			} catch (_error) {}
+		}
+	});
+} }))($R[17]=($R[18]=(live) => {
+	const buffer = [];
+	const listeners = [];
+	let alive = true;
+	let success = false;
+	let count = 0;
+	const internal = {
+		flush(value, mode, x) {
+			live > 1 || buffer.push(value);
+			for (x = 0; x < count; x++) {
+				const listener = listeners[x];
+				if (listener) listener[mode](value);
+			}
+		},
+		up(listener, x, z, current) {
+			for (x = 0, z = buffer.length; x < z; x++) {
+				current = buffer[x];
+				if (!alive && x === z - 1) listener[success ? "return" : "throw"](current);
+				else listener.next(current);
+			}
+		},
+		on(listener, temp = 0) {
+			if (live > 1) throw new Error("Stream consumed");
+			let subscribed = alive;
+			if (alive) {
+				for (temp = 0; temp < count; temp++) if (!listeners[temp]) break;
+				if (temp === count) count++;
+				listeners[temp] = listener;
+			}
+			internal.up(listener);
+			if (live) {
+				live = 2;
+				buffer.length = 0;
+			}
+			return () => {
+				if (alive && subscribed) {
+					subscribed = false;
+					listeners[temp] = void 0;
+					while (count > 0 && !listeners[count - 1]) count--;
+					listeners.length = count;
+				}
+			};
+		}
+	};
+	return {
+		__SEROVAL_STREAM__: true,
+		on(listener) {
+			return internal.on(listener);
+		},
+		next(value) {
+			if (alive) internal.flush(value, "next");
+		},
+		throw(value) {
+			if (alive) {
+				internal.flush(value, "throw");
+				alive = false;
+				success = false;
+				listeners.length = 0;
+			}
+		},
+		return(value) {
+			if (alive) {
+				internal.flush(value, "return");
+				alive = false;
+				success = true;
+				listeners.length = 0;
+			}
+		}
+	};
+})(1))}}})($R["tsr"]);{let s=document.currentScript,p;while((p=s.previousElementSibling)&&p.hasAttribute('data-tsr-stream-part'))p.remove();s.remove()}</script><script type="module" async="" src="/assets/index-BLyh0khe.js"></script><script>document.currentScript.remove();/*$tsr-stream-boundary*/</script><script>($R=>$R[17].return(void 0))($R["tsr"]);$_TSR.e();document.currentScript.remove()</script></body></html>

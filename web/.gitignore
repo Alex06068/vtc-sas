@@ -1,4 +1,4 @@
-# env
+﻿# env
 .env
 .env.*
 !.env.example
@@ -10,10 +10,10 @@ npm-debug.log*
 node_modules
 *.local
 
-# build output. The Cloudflare Vite plugin emits dist/{client,server} plus the
-# .wrangler/deploy redirect the Base44 publish reads; every build regenerates
-# all of them.
-dist
+# build output. dist/client is committed on purpose so the FastAPI backend can
+# serve the GUI without a Node build on the demo machine; the rest is regenerated.
+dist/server
+dist/.vite
 .wrangler
 .tanstack
 .dev.vars*

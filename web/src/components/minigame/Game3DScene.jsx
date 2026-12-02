@@ -18,6 +18,9 @@ const MODEL_YAW = { player: Math.PI / 2, enemy: Math.PI / 2 };
 // Lateral dodge feel: lower accel = softer start, higher maxSpeed = stronger dodge.
 const LANE = { maxSpeed: 19, accel: 90 };
 
+// Cobra timing (seconds / degrees per second). The pull alone is 3 s.
+const COBRA = { pullRate: 70, recoverRate: 105, aimHold: 0.9 };
+
 const TARGET_X = [-5.2, -1.75, 1.75, 5.2];
 const TARGET_Y = [1.45, 1.75, 1.75, 1.45];
 
@@ -1475,8 +1478,9 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
           if (atk.phase === "cobra-pull") {
             // Cobra: 120 deg/s nose-up authority, speed bleeding off with the
             // rising angle of attack. Ported from CobraAttackManeuver.
-            // 14 steps of 15 deg = 210 deg: the nose sweeps past vertical and ends up pointing back at the player.
-            atk.pitch = Math.min(210, atk.pitch + 150 * dt);
+            // 14 steps of 15 deg = 210 deg. At 70 deg/s the pull alone takes 3 s,
+            // which is long enough to read as a deliberate cobra rather than a flick.
+            atk.pitch = Math.min(210, atk.pitch + COBRA.pullRate * dt);
             atk.speed = Math.max(1.6, atk.speed - 4.5 * dt);
             tg.position.z -= atk.speed * dt;
             tg.position.y += Math.sin((atk.pitch * Math.PI) / 180) * dt * 0.5;
@@ -1496,13 +1500,13 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
               enemyFire(tg.position);
               atk.t0 = t;
             }
-            if (atk.fired && a > 0.55) { atk.phase = "cobra-recover"; atk.t0 = t; }
+            if (atk.fired && a > COBRA.aimHold) { atk.phase = "cobra-recover"; atk.t0 = t; }
           } else if (atk.phase === "cobra-recover") {
             // Swing the nose back to straight ahead (the direction of travel) and
             // resume normal flight — no fly-behind, no overshoot.
             _tangent.set(0, 0, -1);
             orientAlong(tg, _tangent, 0, dt);
-            atk.pitch = Math.max(0, atk.pitch - 90 * dt);
+            atk.pitch = Math.max(0, atk.pitch - COBRA.recoverRate * dt);
             atk.speed = Math.min(7.0, atk.speed + 3.0 * dt);
             tg.position.z -= atk.speed * dt;
             if (atk.pitch <= 0.1 && a > 0.9) {

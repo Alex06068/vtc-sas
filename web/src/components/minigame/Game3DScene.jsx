@@ -262,9 +262,21 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     camera.position.set(0, 1.35, 5.4);
     camera.lookAt(0, 0.5, -8);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance",
+      stencil: false,
+    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
+    // Colour + tone mapping: makes the additive glows and metal materials look
+    // photographic instead of flat/washed out.
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    // Soft contact shadows (disabled automatically on slow devices, see qualityTick)
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     mount.appendChild(renderer.domElement);
     renderer.domElement.style.touchAction = "none";
     renderer.domElement.style.cursor = "grab";
@@ -299,9 +311,22 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
 
-    scene.add(new THREE.AmbientLight(0x88aaff, 0.7));
-    const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+    scene.add(new THREE.AmbientLight(0x88aaff, 0.55));
+    // Sky/ground fill light: cheap image-based-lighting substitute, gives the
+    // metal a soft gradient instead of a flat shade.
+    scene.add(new THREE.HemisphereLight(0x9ec7ff, 0x0b1a2a, 0.75));
+    const dir = new THREE.DirectionalLight(0xffffff, 2.1);
     dir.position.set(3, 6, 4);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(1024, 1024);
+    dir.shadow.camera.near = 0.5;
+    dir.shadow.camera.far = 40;
+    dir.shadow.camera.left = -12;
+    dir.shadow.camera.right = 12;
+    dir.shadow.camera.top = 12;
+    dir.shadow.camera.bottom = -12;
+    dir.shadow.bias = -0.0008;
+    dir.shadow.normalBias = 0.02;
     scene.add(dir);
 
     // Player F-15EX (centered, clearly visible)
@@ -847,10 +872,43 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
 
     apiRef.current = { fireAt, reset, shake, lockOn, enemyAttack, resetView };
 
-    let raf;
+    // Shadow flags: only opaque meshes cast/receive, so additive glows and
+    // sparks do not cast solid black shapes.
+    scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const opaque = mats.every((m) => m && !m.transparent && (m.opacity ?? 1) >= 0.99);
+      if (opaque) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+
     const clock = new THREE.Clock();
+    // Adaptive quality: if the device cannot hold ~45 fps, drop resolution and
+    // shadows once instead of stuttering through the whole quiz.
+    const perf = { frames: 0, time: 0, degraded: false };
+    function qualityTick(dt) {
+      if (perf.degraded) return;
+      perf.frames += 1;
+      perf.time += dt;
+      if (perf.frames < 90) return;
+      const fps = perf.frames / perf.time;
+      perf.frames = 0;
+      perf.time = 0;
+      if (fps < 45) {
+        perf.degraded = true;
+        renderer.setPixelRatio(1);
+        renderer.shadowMap.enabled = false;
+        scene.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => { if (m) m.needsUpdate = true; });
+        });
+      }
+    }
+
     function animate() {
-      raf = requestAnimationFrame(animate);
       const dt = Math.min(0.05, clock.getDelta());
       const t = clock.elapsedTime;
 
@@ -1127,8 +1185,11 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       camera.lookAt(lookX, lookY, lookZ);
 
       renderer.render(scene, camera);
+      qualityTick(dt);
     }
-    animate();
+    // setAnimationLoop is tied to the display refresh (vsync), which keeps the
+    // motion smooth on 120 Hz screens and pauses cleanly when the tab is hidden.
+    renderer.setAnimationLoop(animate);
 
     const ro = new ResizeObserver(() => {
       width = mount.clientWidth;
@@ -1140,7 +1201,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     ro.observe(mount);
 
     return () => {
-      cancelAnimationFrame(raf);
+      renderer.setAnimationLoop(null);
       ro.disconnect();
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);

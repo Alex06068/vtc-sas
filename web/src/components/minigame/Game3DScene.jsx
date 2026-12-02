@@ -1,4 +1,4 @@
-﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -1450,9 +1450,17 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
           tg.userData.posX += (tx - tg.userData.posX) * (1 - Math.pow(0.02, dt));
           tg.position.x = tg.userData.posX;
           tg.position.y = tg.userData.baseY + Math.sin(t * 1.4 + tg.userData.bob) * 0.22;
-          tg.rotation.z = Math.sin(t * 0.6 + i) * 0.08 + (tg.userData.posX - TARGET_X[i]) * 0.14;
-          tg.rotation.y = Math.sin(t * 0.5 + i) * 0.08; // neutral heading: nose away from the player
-          tg.rotation.x = 0;
+          // Rebuild the idle heading from scratch instead of patching Euler
+          // angles: after an attack the quaternion still points at the player,
+          // which made the enemy sit facing the camera. Re-aiming a helper at
+          // -Z every frame guarantees the nose stays pointed away from us.
+          _aim.position.copy(tg.position);
+          _aim.up.copy(WORLD_UP);
+          _lookAt.set(tg.position.x, tg.position.y, tg.position.z - 1);
+          _aim.lookAt(_lookAt);
+          _aim.rotateY(Math.sin(t * 0.5 + i) * 0.08);
+          _aim.rotateZ(Math.sin(t * 0.6 + i) * 0.08 + (tg.userData.posX - TARGET_X[i]) * 0.14);
+          tg.quaternion.copy(_aim.quaternion);
         }
         // Keep the A/B/C/D tag readable: shrink it as the camera gets close, so a
         // passing enemy cannot fill the screen with one giant letter.

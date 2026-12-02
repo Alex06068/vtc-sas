@@ -1,0 +1,1 @@
+import{h as e}from"./index-TfgYdYBL.js";var t=e;export{t as errorComponent};

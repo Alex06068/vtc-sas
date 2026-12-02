@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -314,7 +314,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     // Free orbit camera state + drag handling (full 360° view)
     let orbitTheta = 0;
     let orbitPhi = 0.08;
-    const orbitR = 10.6;
+    const orbitR = 12.8;
     const orbitCenter = new THREE.Vector3(0, 0.6, -4);
     // Damped camera state: the camera eases toward the orbit target instead of
     // snapping, which removes the jerk when the user drags or a cue fires.
@@ -515,7 +515,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       sprite.scale.set(0.9, 0.9, 0.9);
       g.add(sprite);
       g.position.set(TARGET_X[i], TARGET_Y[i], TARGET_Z);
-      g.userData = { baseY: TARGET_Y[i], alive: true, spin: 0.25 + i * 0.04, bob: i * 0.7, posX: TARGET_X[i] };
+      g.userData = { baseY: TARGET_Y[i], alive: true, spin: 0.25 + i * 0.04, bob: i * 0.7, posX: TARGET_X[i], label: sprite };
       targets.push(g);
       scene.add(g);
     }
@@ -1075,7 +1075,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       const start = t.position.clone();
       // Keep the firing position in FRONT of the camera (it orbits near z = 5.5),
       // otherwise the enemy flies straight through the lens.
-      const behind = new THREE.Vector3(jet.position.x * 0.4, 1.35, 4.4);
+      const behind = new THREE.Vector3(jet.position.x * 0.4, 1.3, 3.0);
       const base = new THREE.Vector3(TARGET_X[i], TARGET_Y[i], TARGET_Z);
       const side = Math.sign(start.x - jet.position.x) || 1;
 
@@ -1135,7 +1135,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       cameraCue = {
         t0: clock.elapsedTime,
         dur: 3,
-        pos: new THREE.Vector3(behind.x + 1.6, behind.y + 1.1, behind.z + 1.9),
+        pos: new THREE.Vector3(behind.x + 2.2, behind.y + 1.6, behind.z + 3.6),
         look: behind.clone(),
       };
     }

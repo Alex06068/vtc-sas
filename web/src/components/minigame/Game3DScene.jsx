@@ -19,7 +19,7 @@ const MODEL_YAW = { player: Math.PI / 2, enemy: Math.PI / 2 };
 const LANE = { maxSpeed: 19, accel: 90 };
 
 // Cobra timing (seconds / degrees per second). The pull alone is 3 s.
-const COBRA = { pullRate: 70, recoverRate: 105, aimHold: 0.9 };
+const COBRA = { pullDur: 3.0, recoverDur: 2.0, aimHold: 0.9 };
 
 const TARGET_X = [-5.2, -1.75, 1.75, 5.2];
 const TARGET_Y = [1.45, 1.75, 1.75, 1.45];
@@ -1144,7 +1144,7 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
           phase: "cobra-pull",
           t0: clock.elapsedTime,
           maneuver,
-          pitch: 0,          // degrees, +up
+          k: 0,              // 0..1 progress through the pull
           speed: 7.0,        // units/s along -Z while the nose is up
           fired: false,
           side,
@@ -1476,40 +1476,44 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
           // Enemy attack run: climb → accelerate → C-turn → fire from behind → return
           const a = t - atk.t0;
           if (atk.phase === "cobra-pull") {
-            // Cobra: 120 deg/s nose-up authority, speed bleeding off with the
-            // rising angle of attack. Ported from CobraAttackManeuver.
-            // 14 steps of 15 deg = 210 deg. At 70 deg/s the pull alone takes 3 s,
-            // which is long enough to read as a deliberate cobra rather than a flick.
-            atk.pitch = Math.min(210, atk.pitch + COBRA.pullRate * dt);
-            atk.speed = Math.max(1.6, atk.speed - 4.5 * dt);
-            tg.position.z -= atk.speed * dt;
-            tg.position.y += Math.sin((atk.pitch * Math.PI) / 180) * dt * 0.5;
-            _pitchEuler.set((atk.pitch * Math.PI) / 180, Math.sin(t * 0.7) * 0.04, -0.12 * atk.side);
-            tg.quaternion.setFromEuler(_pitchEuler);
-            if (atk.pitch >= 210) { atk.phase = "cobra-aim"; atk.t0 = t; }
+            // Cobra pose in model space: yaw +210 deg (14 x 15) and pitch
+            // -45 deg (3 x 15) — belly towards the camera, nose swinging back
+            // over the top. Eased in over COBRA.pullDur (3 s).
+            atk.k = Math.min(1, atk.k + dt / COBRA.pullDur);
+            const e = atk.k * atk.k * (3 - 2 * atk.k);
+            tg.rotation.set(
+              THREE.MathUtils.degToRad(-45) * e,
+              THREE.MathUtils.degToRad(210) * e,
+              0,
+              "YXZ"
+            );
+            atk.speed = Math.max(1.6, atk.speed - 1.6 * dt);
+            tg.position.z -= atk.speed * 0.35 * dt;
+            if (atk.k >= 1) { atk.phase = "cobra-aim"; atk.t0 = t; }
           } else if (atk.phase === "cobra-aim") {
-            // Nose is over the top: lock it onto the player and fire.
-            _tangent.copy(jet.position).sub(tg.position);
-            orientAlong(tg, _tangent, 0, dt);
-            tg.position.z -= atk.speed * 0.4 * dt;
-            _tangent.set(0, 0, -1).applyQuaternion(tg.quaternion);
-            _lookAt.copy(jet.position).sub(tg.position).normalize();
-            const cone = THREE.MathUtils.radToDeg(_tangent.angleTo(_lookAt));
-            if (!atk.fired && (cone < 20 || a > 0.6)) {
+            // Hold the over-the-top pose: the player sees the belly, then the
+            // missile comes off the rail. This is the readable beat before fire.
+            tg.rotation.set(THREE.MathUtils.degToRad(-45), THREE.MathUtils.degToRad(210), 0, "YXZ");
+            tg.position.z -= atk.speed * 0.3 * dt;
+            if (!atk.fired && a > 0.35) {
               atk.fired = true;
               enemyFire(tg.position);
               atk.t0 = t;
             }
             if (atk.fired && a > COBRA.aimHold) { atk.phase = "cobra-recover"; atk.t0 = t; }
           } else if (atk.phase === "cobra-recover") {
-            // Swing the nose back to straight ahead (the direction of travel) and
-            // resume normal flight — no fly-behind, no overshoot.
-            _tangent.set(0, 0, -1);
-            orientAlong(tg, _tangent, 0, dt);
-            atk.pitch = Math.max(0, atk.pitch - COBRA.recoverRate * dt);
-            atk.speed = Math.min(7.0, atk.speed + 3.0 * dt);
-            tg.position.z -= atk.speed * dt;
-            if (atk.pitch <= 0.1 && a > 0.9) {
+            // Unwind both axes back to level flight, eased.
+            atk.k = Math.max(0, atk.k - dt / COBRA.recoverDur);
+            const e = atk.k * atk.k * (3 - 2 * atk.k);
+            tg.rotation.set(
+              THREE.MathUtils.degToRad(-45) * e,
+              THREE.MathUtils.degToRad(210) * e,
+              0,
+              "YXZ"
+            );
+            atk.speed = Math.min(7.0, atk.speed + 1.6 * dt);
+            tg.position.z -= atk.speed * 0.35 * dt;
+            if (atk.k <= 0.001) {
               tg.rotation.set(0, 0, 0);   // level, nose straight ahead
               atk.phase = null;
             }

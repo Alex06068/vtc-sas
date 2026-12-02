@@ -1,4 +1,4 @@
-﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -1332,8 +1332,10 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
           const a = t - atk.t0;
           if (atk.phase === "run") {
             const k = Math.min(1, a / atk.runDur);
-            // Ease in (nose up, build speed) then hold speed through the arc.
-            const u = k * k * (3 - 2 * k);
+            // Energy profile: a high yo-yo bleeds speed on the climb and
+            // accelerates through the dive; a low yo-yo builds speed first and
+            // spends it on the pull-up behind the target.
+            const u = Math.pow(k, atk.pattern === "high" ? 1.45 : 0.92);
             const iu = 1 - u;
             const p0 = atk.p0, p1 = atk.p1, p2 = atk.p2, p3 = atk.p3;
             tg.position.set(

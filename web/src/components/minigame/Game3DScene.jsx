@@ -561,30 +561,91 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xbbddff, size: 0.09, transparent: true, opacity: 0.85 }));
     scene.add(stars);
 
-    // Alpine mountain range (scrolls toward the player for a forward-flight feel)
+    // ------------------------------------------------------------------
+    // Snow-capped ranges: cone meshes displaced by ridge noise, coloured per
+    // vertex (rock gradient + snow above the snow line), two depth layers for
+    // parallax, and fog so the far ridges fade into the haze instead of
+    // looking like flat pyramids.
+    // ------------------------------------------------------------------
+    scene.fog = new THREE.Fog(0x9db6d3, 46, 130);
     const mountains = new THREE.Group();
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x2a3a52, roughness: 0.95, flatShading: true });
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xe4eef7, roughness: 0.6, flatShading: true });
-    const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x1f2c40, roughness: 0.95, flatShading: true });
     const peaks = [];
-    function addPeak(x, z, h, mat, speed, farH) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(3.5 + Math.random() * 3, h, 5), mat);
-      cone.position.set(x, h / 2 - 9, z);
-      cone.rotation.y = Math.random() * Math.PI;
-      mountains.add(cone);
-      const snow = new THREE.Mesh(new THREE.ConeGeometry(1.3, h * 0.32, 5), snowMat);
-      snow.position.set(x, h - 9 - h * 0.12, z);
-      mountains.add(snow);
-      peaks.push({ cone, snow, speed, farH });
+
+    const snowColor = new THREE.Color(0xf4f8fc);
+    const rockLow = new THREE.Color(0x243349);
+    const rockHigh = new THREE.Color(0x46596f);
+
+    function makeMountainGeometry(baseRadius, height, seed) {
+      const geo = new THREE.ConeGeometry(baseRadius, height, 24, 14);
+      const pos = geo.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+      const rand = (a, b = 0) => {
+        const s = Math.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453;
+        return s - Math.floor(s);
+      };
+      const tmp = new THREE.Color();
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const angle = Math.atan2(z, x);
+        const t = (y + height / 2) / height; // 0 base .. 1 apex
+        const radius = Math.hypot(x, z);
+        if (radius > 1e-4) {
+          // Sharp ridges near the top, broader gullies near the base.
+          const ridge =
+            0.76 +
+            0.36 * rand(angle * 1.9 + 0.4) +
+            0.16 * Math.sin(angle * 5 + seed) +
+            0.10 * rand(angle * 7.3, t * 4);
+          const jitter = (rand(angle * 3.1, t * 9) - 0.5) * height * 0.04;
+          const k = ridge * (1 - 0.25 * t);
+          pos.setX(i, x * k);
+          pos.setZ(i, z * k);
+          pos.setY(i, y + jitter * (1 - t));
+        }
+        const snowLine = 0.56 + 0.12 * rand(angle * 2.7);
+        const flattness = 1 - Math.min(1, radius / (baseRadius + 0.001));
+        const isSnow = t > snowLine && flattness > 0.18;
+        if (isSnow) {
+          tmp.copy(snowColor).offsetHSL(0, 0, (rand(i + 3) - 0.5) * 0.06);
+        } else {
+          tmp.copy(rockLow).lerp(rockHigh, Math.min(1, t * 1.3));
+          tmp.offsetHSL(0, 0, (rand(i + 11) - 0.5) * 0.07);
+        }
+        colors[i * 3] = tmp.r;
+        colors[i * 3 + 1] = tmp.g;
+        colors[i * 3 + 2] = tmp.b;
+      }
+      geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+      return geo;
     }
-    const sideX = () => (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 22);
-    for (let i = 0; i < 20; i++) {
-      const x = sideX();
-      addPeak(x, -40 + (Math.random() - 0.5) * 8, 9 + Math.random() * 9, rockMat, 7, 9 + Math.random() * 9);
+
+    const mountainMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.94,
+      metalness: 0.02,
+    });
+
+    function addPeak(x, z, h, speed) {
+      const baseRadius = 3.4 + h * 0.36;
+      const mesh = new THREE.Mesh(makeMountainGeometry(baseRadius, h, x * 3.7 + z * 1.3), mountainMat);
+      mesh.position.set(x, h / 2 - 9, z);
+      mesh.rotation.y = Math.random() * Math.PI * 2;
+      mesh.receiveShadow = true;
+      mountains.add(mesh);
+      peaks.push({ mesh, speed, farH: h });
     }
-    for (let i = 0; i < 12; i++) {
-      const x = sideX();
-      addPeak(x, -24 + (Math.random() - 0.5) * 6, 6 + Math.random() * 6, rockMat2, 11, 6 + Math.random() * 6);
+
+    const sideX = () => (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 24);
+    for (let i = 0; i < 16; i++) {
+      const h = 10 + Math.random() * 11;
+      addPeak(sideX(), -46 + (Math.random() - 0.5) * 9, h, 6);
+    }
+    for (let i = 0; i < 10; i++) {
+      const h = 5.5 + Math.random() * 5;
+      addPeak(sideX(), -27 + (Math.random() - 0.5) * 6, h, 10);
     }
     scene.add(mountains);
 
@@ -830,7 +891,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     function computeAvoid(px, py, pz) {
       let ax = 0;
       for (let i = 0; i < peaks.length; i++) {
-        const p = peaks[i].cone.position;
+        const p = peaks[i].mesh.position;
         const dz = p.z - pz;
         const dn = (dz + 3) / 11; // normalize across the [-3, 8] window
         if (dn <= 0 || dn >= 1) continue; // only peaks ahead or just passing
@@ -1185,16 +1246,14 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       starGeo.attributes.position.needsUpdate = true;
 
       peaks.forEach((p) => {
-        const nz = p.cone.position.z + dt * p.speed;
+        const nz = p.mesh.position.z + dt * p.speed;
         if (nz > 14) {
-          const nx = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 22);
+          const nx = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 24);
           const h = p.farH;
-          p.cone.position.set(nx, h / 2 - 9, -48 - Math.random() * 6);
-          p.cone.rotation.y = Math.random() * Math.PI;
-          p.snow.position.set(nx, h - 9 - h * 0.12, p.cone.position.z);
+          p.mesh.position.set(nx, h / 2 - 9, -48 - Math.random() * 6);
+          p.mesh.rotation.y = Math.random() * Math.PI * 2;
         } else {
-          p.cone.position.z = nz;
-          p.snow.position.z = nz;
+          p.mesh.position.z = nz;
         }
       });
 

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -282,7 +282,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       powerPreference: "high-performance",
       stencil: false,
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     // Colour + tone mapping: makes the additive glows and metal materials look
     // photographic instead of flat/washed out.
@@ -1254,28 +1254,40 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     let dbgFps = 0;
 
     const clock = new THREE.Clock();
-    // Adaptive quality: if the device cannot hold ~45 fps, drop resolution and
-    // shadows once instead of stuttering through the whole quiz.
-    const perf = { frames: 0, time: 0, degraded: false };
+    // Dynamic resolution: start at the monitor's real pixel ratio (crisp on 4K),
+    // then step down one level at a time only if the frame rate cannot hold.
+    const DPR_STEPS = [Math.min(window.devicePixelRatio || 1, 2), 1.75, 1.5, 1.25, 1];
+    let dprIndex = 0;
+    renderer.setPixelRatio(DPR_STEPS[0]);
+    const perf = { frames: 0, time: 0, good: 0 };
     function qualityTick(dt) {
-      if (perf.degraded) return;
       perf.frames += 1;
       perf.time += dt;
       if (perf.frames < 90) return;
       const fps = perf.frames / perf.time;
       perf.frames = 0;
       perf.time = 0;
-      if (fps < 45) {
-        perf.degraded = true;
-        renderer.setPixelRatio(1);
-        renderer.shadowMap.enabled = false;
-        if (bloomPass) bloomPass.enabled = false;
+
+      if (fps < 50 && dprIndex < DPR_STEPS.length - 1) {
+        // too slow: render fewer pixels
+        dprIndex += 1;
+        renderer.setPixelRatio(DPR_STEPS[dprIndex]);
         composer?.setSize(width, height);
-        scene.traverse((obj) => {
-          if (!obj.isMesh) return;
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          mats.forEach((m) => { if (m) m.needsUpdate = true; });
-        });
+        bloomPass?.setSize(width, height);
+        perf.good = 0;
+      } else if (fps > 58 && dprIndex > 0) {
+        // headroom again: creep back up, but only after three solid windows so
+        // it cannot oscillate between two levels
+        perf.good += 1;
+        if (perf.good >= 3) {
+          dprIndex -= 1;
+          renderer.setPixelRatio(DPR_STEPS[dprIndex]);
+          composer?.setSize(width, height);
+          bloomPass?.setSize(width, height);
+          perf.good = 0;
+        }
+      } else {
+        perf.good = 0;
       }
     }
 

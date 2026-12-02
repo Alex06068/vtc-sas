@@ -1,0 +1,1 @@
+import{h as e}from"./index-B2I6-tcM.js";var t=e;export{t as errorComponent};

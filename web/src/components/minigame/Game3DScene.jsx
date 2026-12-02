@@ -16,7 +16,7 @@ const TARGET_Z = -13;
 const MODEL_YAW = { player: Math.PI / 2, enemy: Math.PI / 2 };
 
 // Lateral dodge feel: lower accel = softer start, higher maxSpeed = stronger dodge.
-const LANE = { maxSpeed: 16, accel: 70 };
+const LANE = { maxSpeed: 19, accel: 90 };
 
 const TARGET_X = [-5.2, -1.75, 1.75, 5.2];
 const TARGET_Y = [1.45, 1.75, 1.75, 1.45];
@@ -1076,8 +1076,8 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       t.userData.attack = {
         phase: "run",
         t0: clock.elapsedTime,
-        runDur: 2.15,
-        returnDur: 1.2,
+        runDur: 1.55,
+        returnDur: 0.85,
         p0: start,
         p1: climb,
         p2: apex,
@@ -1342,7 +1342,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
             _lookAt.copy(jet.position);
             tg.lookAt(_lookAt);
             tg.rotateZ(-0.18 * atk.side);
-            if (a > 0.6) { atk.phase = "return"; atk.t0 = t; atk.startPos = tg.position.clone(); }
+            if (a > 0.45) { atk.phase = "return"; atk.t0 = t; atk.startPos = tg.position.clone(); }
           } else if (atk.phase === "return") {
             const k = Math.min(1, a / atk.returnDur);
             const e = k * k * (3 - 2 * k); // smoothstep — smoother in/out

@@ -1,0 +1,1 @@
+import{h as e}from"./index-wpR7Mo4U.js";var t=e;export{t as errorComponent};

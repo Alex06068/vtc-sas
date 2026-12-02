@@ -1,4 +1,4 @@
-﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -1130,7 +1130,10 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       // fires, then recovers to level flight. Ported from the Unity
       // CobraAttackManeuver state machine.
       attackCount += 1;
-      const maneuver = attackCount % 3 === 0 ? "cobra" : ids[(Math.random() * ids.length) | 0];
+      // Cobra is now the only attack pattern: the enemy never flies behind the
+      // player. It flips its nose back at them, fires, then levels out and keeps
+      // flying forward. (The Bézier table is kept for future patterns.)
+      const maneuver = "cobra";
       if (maneuver === "cobra") {
         t.userData.attack = {
           phase: "cobra-pull",
@@ -1451,33 +1454,30 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
             tg.position.y += Math.sin((atk.pitch * Math.PI) / 180) * dt * 0.5;
             _pitchEuler.set((atk.pitch * Math.PI) / 180, Math.sin(t * 0.7) * 0.04, -0.12 * atk.side);
             tg.quaternion.setFromEuler(_pitchEuler);
-            if (atk.pitch >= 110) { atk.phase = "cobra-fire"; atk.t0 = t; }
-          } else if (atk.phase === "cobra-fire") {
-            // Nose is past vertical: point the cone at the player and shoot.
-            _pitchEuler.set((110 * Math.PI) / 180, Math.sin(t * 0.7) * 0.04, -0.12 * atk.side);
-            tg.quaternion.setFromEuler(_pitchEuler);
-            tg.position.z -= atk.speed * dt;
+            if (atk.pitch >= 110) { atk.phase = "cobra-aim"; atk.t0 = t; }
+          } else if (atk.phase === "cobra-aim") {
+            // Nose is over the top: lock it onto the player and fire.
+            _tangent.copy(jet.position).sub(tg.position);
+            orientAlong(tg, _tangent, 0, dt);
+            tg.position.z -= atk.speed * 0.4 * dt;
             _tangent.set(0, 0, -1).applyQuaternion(tg.quaternion);
             _lookAt.copy(jet.position).sub(tg.position).normalize();
             const cone = THREE.MathUtils.radToDeg(_tangent.angleTo(_lookAt));
-            if (!atk.fired && (cone < 45 || a > 0.7)) {
+            if (!atk.fired && (cone < 20 || a > 0.6)) {
               atk.fired = true;
               enemyFire(tg.position);
               atk.t0 = t;
             }
-            if (atk.fired && a > 0.5) { atk.phase = "cobra-recover"; atk.t0 = t; }
+            if (atk.fired && a > 0.55) { atk.phase = "cobra-recover"; atk.t0 = t; }
           } else if (atk.phase === "cobra-recover") {
-            // 90 deg/s recovery back to level flight, speed returning to normal.
+            // Swing the nose back to straight ahead (the direction of travel) and
+            // resume normal flight — no fly-behind, no overshoot.
+            _tangent.set(0, 0, -1);
+            orientAlong(tg, _tangent, 0, dt);
             atk.pitch = Math.max(0, atk.pitch - 90 * dt);
             atk.speed = Math.min(7.0, atk.speed + 3.0 * dt);
             tg.position.z -= atk.speed * dt;
-            _pitchEuler.set(
-              (atk.pitch * Math.PI) / 180,
-              Math.sin(t * 0.7) * 0.04,
-              -0.12 * atk.side * (atk.pitch / 110)
-            );
-            tg.quaternion.setFromEuler(_pitchEuler);
-            if (atk.pitch <= 0.1) {
+            if (atk.pitch <= 0.1 && a > 0.9) {
               tg.rotation.set(0, 0, 0);   // level, nose straight ahead
               atk.phase = null;
             }

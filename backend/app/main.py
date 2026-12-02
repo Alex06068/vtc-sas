@@ -1,6 +1,6 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from .routers import auth, tasks, chat, attendance, courses, calendar, users
@@ -65,6 +65,22 @@ def spa_fallback(full_path: str):
     has to hand back index.html and let the client take over. Real API routes are
     matched before this fallback, so /api/* and /docs keep working.
     """
+    legacy = {
+        "login.html": "/login",
+        "register.html": "/register",
+        "index.html": "/",
+        "courses.html": "/",
+        "course.html": "/student/dashboard",
+        "assignments.html": "/student/assignments",
+        "attendance.html": "/student/attendance",
+        "calendar.html": "/student/reminders",
+        "chat.html": "/student/chat",
+        "minigame.html": "/minigame",
+        "admin.html": "/teacher",
+    }
+    if full_path.lower() in legacy:
+        return RedirectResponse(url=legacy[full_path.lower()], status_code=307)
+
     if os.path.isfile(INDEX_HTML):
         return FileResponse(INDEX_HTML)
     return JSONResponse(

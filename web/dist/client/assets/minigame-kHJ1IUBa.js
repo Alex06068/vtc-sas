@@ -1,0 +1,1 @@
+import{h as e}from"./index-COIUxBY5.js";var t=e;export{t as errorComponent};

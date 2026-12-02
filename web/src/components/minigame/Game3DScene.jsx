@@ -282,7 +282,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       powerPreference: "high-performance",
       stencil: false,
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.setSize(width, height);
     // Colour + tone mapping: makes the additive glows and metal materials look
     // photographic instead of flat/washed out.
@@ -733,17 +733,23 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       }
     })();
 
+    // One material per debris colour, created once. Allocating a material per
+    // fragment forced a shader recompile on every explosion (visible stutter).
+    const debrisMaterials = new Map();
+    function debrisMaterial(color) {
+      if (!debrisMaterials.has(color)) {
+        debrisMaterials.set(
+          color,
+          new THREE.MeshStandardMaterial({ color, metalness: 0.6, roughness: 0.4 })
+        );
+      }
+      return debrisMaterials.get(color);
+    }
+
     function spawnDebris(pos, color) {
       if (!physWorld || !RAPIER) return;
-      for (let i = 0; i < 10; i++) {
-        const material = new THREE.MeshStandardMaterial({
-          color,
-          metalness: 0.65,
-          roughness: 0.35,
-          transparent: true,
-          opacity: 1,
-        });
-        const mesh = new THREE.Mesh(debrisGeo, material);
+      for (let i = 0; i < 6; i++) {
+        const mesh = new THREE.Mesh(debrisGeo, debrisMaterial(color));
         mesh.castShadow = true;
         mesh.position.set(pos.x, pos.y, pos.z);
         scene.add(mesh);
@@ -789,10 +795,9 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
         d.mesh.position.set(t.x, t.y, t.z);
         const q = d.body.rotation();
         d.mesh.quaternion.set(q.x, q.y, q.z, q.w);
-        d.mesh.material.opacity = Math.max(0, 1 - d.life / d.max);
+        d.mesh.scale.setScalar(Math.max(0.05, 1 - d.life / d.max));
         if (d.life >= d.max || t.y < -14) {
           scene.remove(d.mesh);
-          d.mesh.material.dispose();
           physWorld.removeRigidBody(d.body);
           debris.splice(i, 1);
         }
@@ -898,14 +903,20 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     // almost vertical (up vector parallel to the heading) - that produced the
     // unwanted 360-degree spin during a steep climb - so swap the reference
     // "up" axis in that case.
-    function orientAlong(obj, dir, roll = 0) {
+    const _aim = new THREE.Object3D();
+    function orientAlong(obj, dir, roll = 0, dt = 1 / 60) {
       _tangent2.copy(dir);
       if (_tangent2.lengthSq() < 1e-8) return;
       _tangent2.normalize();
-      obj.up.copy(Math.abs(_tangent2.y) > 0.96 ? ALT_UP : WORLD_UP);
+      // Reference "up" swaps near vertical headings, and a Bézier tangent can
+      // flip 180 degrees at the very end. Solve both by aiming a helper object
+      // and easing the real one toward it with a slerp instead of snapping.
+      _aim.position.copy(obj.position);
+      _aim.up.copy(Math.abs(_tangent2.y) > 0.96 ? ALT_UP : WORLD_UP);
       _lookAt.copy(obj.position).add(_tangent2);
-      obj.lookAt(_lookAt);
-      if (roll) obj.rotateZ(roll);
+      _aim.lookAt(_lookAt);
+      if (roll) _aim.rotateZ(roll);
+      obj.quaternion.slerp(_aim.quaternion, Math.min(1, 12 * dt));
     }
     const _lookAt = new THREE.Vector3();
     const _fwd = new THREE.Vector3(0, 0, -1);
@@ -1087,14 +1098,14 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       //   p1 = start + [side*x, y, z]      p2 = jet.x + side*x, height, z
       // ------------------------------------------------------------------
       const table = {
-        "high-yoyo":   { p1: [0.4, 4.8, -1.6],  ap: [4.6, 5.4, -7.0], dur: 1.55, energy: 1.45, roll: 0.55 },
+        "high-yoyo":   { p1: [0.4, 3.0, -1.4],  ap: [4.2, 3.2, -6.4], dur: 1.55, energy: 1.35, roll: 0.45 },
         "low-yoyo":    { p1: [0.8, -2.8, -2.4], ap: [3.2, -0.9, -5.0], dur: 1.35, energy: 0.92, roll: 0.45 },
-        "immelmann":   { p1: [0.2, 5.8, -0.6],  ap: [-2.8, 4.4, -6.0], dur: 1.70, energy: 1.25, roll: 1.55 },
-        "split-s":     { p1: [0.3, -3.4, -1.2], ap: [2.4, -1.6, -6.4], dur: 1.40, energy: 0.88, roll: -1.55 },
-        "barrel-roll": { p1: [1.6, 2.6, -2.0],  ap: [3.8, 2.2, -5.6],  dur: 1.60, energy: 1.10, roll: 3.10 },
+        "immelmann":   { p1: [0.2, 3.4, -0.8],  ap: [-1.4, 2.6, -5.6], dur: 1.70, energy: 1.20, roll: 0.80 },
+        "split-s":     { p1: [0.3, -2.4, -1.2], ap: [2.2, -1.2, -6.0], dur: 1.40, energy: 0.92, roll: -0.80 },
+        "barrel-roll": { p1: [1.6, 1.8, -2.0],  ap: [3.4, 1.6, -5.4],  dur: 1.60, energy: 1.10, roll: 2.40 },
         "chandelle":   { p1: [2.6, 3.4, -1.0],  ap: [2.0, 3.0, -5.2],  dur: 1.75, energy: 1.30, roll: 0.80 },
         "slice":       { p1: [0.6, -1.8, -3.0], ap: [1.6, 1.8, -4.4],  dur: 1.30, energy: 0.85, roll: 0.40 },
-        "zoom-climb":  { p1: [0.2, 6.4, -0.4],  ap: [2.6, 6.0, -6.8],  dur: 1.60, energy: 1.55, roll: 0.30 },
+        "zoom-climb":  { p1: [0.2, 3.8, -0.6],  ap: [2.4, 3.6, -6.2],  dur: 1.60, energy: 1.45, roll: 0.30 },
         "scissors":    { p1: [-2.4, 1.8, -1.8], ap: [-1.8, 1.2, -5.0], dur: 1.50, energy: 1.00, roll: -0.90 },
         "break-turn":  { p1: [3.2, 1.2, -1.4],  ap: [1.2, 0.8, -4.6],  dur: 1.45, energy: 1.15, roll: 0.70 },
         "lag-pursuit": { p1: [1.2, 0.6, -3.2],  ap: [2.8, 0.4, -4.2],  dur: 1.40, energy: 1.05, roll: 0.35 },
@@ -1399,12 +1410,12 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
               3 * iu * iu * (p1.y - p0.y) + 6 * iu * u * (p2.y - p1.y) + 3 * u * u * (p3.y - p2.y),
               3 * iu * iu * (p1.z - p0.z) + 6 * iu * u * (p2.z - p1.z) + 3 * u * u * (p3.z - p2.z)
             );
-            orientAlong(tg, _tangent, -atk.rollAmt * atk.side * Math.sin(Math.PI * k));
+            orientAlong(tg, _tangent, -atk.rollAmt * atk.side * Math.sin(Math.PI * k), dt);
             if (k >= 1) { atk.phase = "fire"; atk.t0 = t; enemyFire(tg.position); }
           } else if (atk.phase === "fire") {
             tg.position.copy(atk.behindPos);
             _tangent.copy(jet.position).sub(tg.position);
-            orientAlong(tg, _tangent, -0.18 * atk.side);
+            orientAlong(tg, _tangent, -0.18 * atk.side, dt);
             if (a > 0.45) { atk.phase = "return"; atk.t0 = t; atk.startPos = tg.position.clone(); }
           } else if (atk.phase === "return") {
             const k = Math.min(1, a / atk.returnDur);
@@ -1423,7 +1434,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
               2 * u * (c.y - s.y) + 2 * e * (b.y - c.y),
               2 * u * (c.z - s.z) + 2 * e * (b.z - c.z)
             );
-            orientAlong(tg, _tangent, 0.3 * atk.side * Math.sin(Math.PI * k));
+            orientAlong(tg, _tangent, 0.3 * atk.side * Math.sin(Math.PI * k), dt);
             if (k >= 1) {
               tg.position.copy(atk.base);
               tg.userData.posX = atk.base.x;

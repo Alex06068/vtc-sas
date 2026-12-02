@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -8,6 +8,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const TARGET_COUNT = 4;
 const TARGET_Z = -13;
+// ---------------------------------------------------------------- model yaw
+// The GLB aircraft point their nose along +X. Yaw turns them into the scene:
+//   player  +90deg -> nose away from the camera (-Z)
+//   enemy   -90deg -> nose toward the player (+Z)
+// If a replacement model faces the other way, flip the sign here only.
+const MODEL_YAW = { player: Math.PI / 2, enemy: -Math.PI / 2 };
+
 const TARGET_X = [-5.2, -1.75, 1.75, 5.2];
 const TARGET_Y = [1.45, 1.75, 1.75, 1.45];
 
@@ -387,8 +394,8 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
         const scaledBox = new THREE.Box3().setFromObject(model);
         const center = scaledBox.getCenter(new THREE.Vector3());
         model.position.sub(center);
-        // Most flight models face +Z; the game flies toward -Z.
-        model.rotation.y = Math.PI;
+        // This model's nose points along +X, so +90° turns it to -Z (away from the camera).
+        model.rotation.y = MODEL_YAW.player;
         model.traverse((child) => {
           if (!child.isMesh) return;
           child.castShadow = true;
@@ -524,7 +531,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
         const scaledBox = new THREE.Box3().setFromObject(source);
         const center = scaledBox.getCenter(new THREE.Vector3());
         source.position.sub(center);
-        source.rotation.y = 0;
+        source.rotation.y = MODEL_YAW.enemy;
         source.traverse((child) => {
           if (!child.isMesh) return;
           child.castShadow = true;

@@ -608,7 +608,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
           pos.setZ(i, z * k);
           pos.setY(i, y + jitter * (1 - t));
         }
-        const snowLine = 0.56 + 0.12 * rand(angle * 2.7);
+        const snowLine = 0.66 + 0.10 * rand(angle * 2.7);
         const flattness = 1 - Math.min(1, radius / (baseRadius + 0.001));
         const isSnow = t > snowLine && flattness > 0.18;
         if (isSnow) {
@@ -633,7 +633,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     });
 
     function addPeak(x, z, h, speed) {
-      const baseRadius = 3.4 + h * 0.36;
+      const baseRadius = 2.5 + h * 0.26;
       const mesh = new THREE.Mesh(makeMountainGeometry(baseRadius, h, x * 3.7 + z * 1.3), mountainMat);
       mesh.position.set(x, h / 2 - 9, z);
       mesh.rotation.y = Math.random() * Math.PI * 2;
@@ -649,7 +649,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     }
     for (let i = 0; i < 10; i++) {
       const h = 5.5 + Math.random() * 5;
-      addPeak(sideX(), -27 + (Math.random() - 0.5) * 6, h, 10);
+      addPeak(sideX(), -34 + (Math.random() - 0.5) * 6, h, 9);
     }
     scene.add(mountains);
 
@@ -1276,10 +1276,10 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
 
       peaks.forEach((p) => {
         const nz = p.mesh.position.z + dt * p.speed;
-        if (nz > 14) {
+        if (nz > -6) {
           const nx = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 24);
           const h = p.farH;
-          p.mesh.position.set(nx, h / 2 - 9, -48 - Math.random() * 6);
+          p.mesh.position.set(nx, h / 2 - 9, -52 - Math.random() * 8);
           p.mesh.rotation.y = Math.random() * Math.PI * 2;
         } else {
           p.mesh.position.z = nz;

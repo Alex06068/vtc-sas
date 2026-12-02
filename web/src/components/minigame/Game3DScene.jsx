@@ -1,4 +1,4 @@
-﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -1287,13 +1287,23 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
     if (debugOn) {
       debugEl = document.createElement("pre");
       debugEl.style.cssText =
-        "position:absolute;left:8px;bottom:8px;z-index:40;margin:0;padding:8px 10px;" +
-        "font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#9ef;background:rgba(3,10,20,.72);" +
-        "border:1px solid rgba(120,220,255,.35);border-radius:8px;pointer-events:none;white-space:pre";
+        "position:absolute;left:8px;bottom:8px;z-index:40;margin:0;padding:10px 12px;" +
+        "font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#cfefff;background:rgba(2,8,16,.92);" +
+        "border:1px solid rgba(120,220,255,.5);border-radius:8px;pointer-events:none;white-space:pre";
       mount.appendChild(debugEl);
       window.addEventListener("error", (e) => {
         debugErrors.push(String(e.message || "error").slice(0, 120));
         if (debugErrors.length > 3) debugErrors.shift();
+      });
+      // Press S to copy the debug text to the clipboard, ready to paste back here.
+      window.addEventListener("keydown", (e) => {
+        if (e.key.toLowerCase() !== "s" || !debugEl) return;
+        const text = debugEl.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        debugEl.style.borderColor = "#ffe08a";
+        setTimeout(() => { debugEl.style.borderColor = "rgba(120,220,255,.5)"; }, 500);
       });
     }
     // Live orientation tuner (debug only): 1/2 yaw, 3/4 pitch, 5/6 roll.

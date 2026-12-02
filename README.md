@@ -118,7 +118,7 @@ AI 助理需要把 `backend/.env.example` 複製成 `backend/.env` 並填上 `DE
 |---|---|
 | 丁家俊（Ting Ka Chun） | 雲端架構、AI 解析、排程演算法 |
 | 蔡繼晟（Tsoi Kai Shing） | Android 打包、Chrome 擴充功能、使用者測試（SUS）、報告與文件 |
-| 殷杰輝（Yan Kit Fai） | 前端介面設計與實作、測試、後端支援 |
+| 殷杰輝（Yin Kit Fai） | 前端介面設計與實作、測試、後端支援 |
 
 指導老師：李嘉杰先生（Mr. Li Ka Kit）
 
@@ -151,5 +151,5 @@ same SQLite database.
 
 **Team:** Ting Ka Chun (cloud infrastructure, AI parsing, scheduling),
 Tsoi Kai Shing (Android packaging, Chrome extension, usability testing, report and documentation),
-Yan Kit Fai (frontend design and implementation, testing, backend support).
+Yin Kit Fai (frontend design and implementation, testing, backend support).
 Supervisor: Mr. Li Ka Kit.

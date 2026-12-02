@@ -1,10 +1,10 @@
-# Merge record — 2026-12-02
+﻿# Merge record — 2026-12-02
 
 This tree is the merged result of the two working copies:
 
 | Copy | Source | Role in the merge |
 |---|---|---|
-| `vtc-sas-main` (Yan Kit Fai) | Desktop folder | **Frontend design** (buttons, layout, styling) |
+| `vtc-sas-main` (Yin Kit Fai) | Desktop folder | **Frontend design** (buttons, layout, styling) |
 | `vtc-sas-main Alan` (Alan) | Desktop folder | **Backend**: database, AI chatbot, API routes |
 
 ## Merge rules (agreed with the team)
@@ -12,7 +12,7 @@ This tree is the merged result of the two working copies:
 1. **Database, AI, and all API routes come from Alan's copy** — `backend/` is Alan's
    version in full: `db_setup.py`, `seed.py`, `school_ip.py`, the `calendar` router,
    the chatbot with stored history, and `.env.example`.
-2. **Frontend design (buttons, layout, CSS) comes from Yan Kit Fai's copy** — verified
+2. **Frontend design (buttons, layout, CSS) comes from Yin Kit Fai's copy** — verified
    file by file; see the evidence below.
 3. New pages Alan added (Calendar, Chatbot) are kept, because his backend routes serve
    them; they reuse Yan's existing design system.
@@ -63,7 +63,7 @@ The merged tree is ready to commit and push as-is.
 
 ## Design pass — 2026-12-02 (evening)
 
-The team confirmed that the GUI must follow **Yan Kit Fai's design system** throughout.
+The team confirmed that the GUI must follow **Yin Kit Fai's design system** throughout.
 Audit result:
 
 - `frontend/css/app.css` lines 1–592 were already Yan's file, unchanged. Alan had only

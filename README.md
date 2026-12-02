@@ -131,3 +131,101 @@ Supervisor: Mr. Li Ka Kit
 
 - [APPLY.md](APPLY.md) — how to run the demo, seed data, calendar and chatbot notes
 - [MERGE.md](MERGE.md) — how the Base44 React GUI was merged with the FastAPI backend
+
+---
+
+# 中文说明（Chinese）
+
+## 项目简介
+
+VTC 智慧学业排程系统（VTC-SAS）是给 VTC 高级文凭学生用的学业门户：课程、作业、出勤、
+AI 学习助理和日历集中在一个网站里，不用再逐个 Moodle 页面和 Excel 表格去查。
+
+香港专业教育学院（李惠利）· 云端与数据中心管理高级文凭（IT114115）
+ITE4116M 毕业专题项目 · 2026/27 学年
+
+## 功能一览
+
+| 学生可以用 | 老师可以用 |
+|---|---|
+| 查看所有课程、上课时间、任课老师 | 管理课程与上课时间表 |
+| 跟踪作业权重和截止日期 | 单个或批量发布作业 |
+| 查看出勤记录与出勤率 | 按班级/学生点名 |
+| 向 AI 助理提问作业和课表 | 查看每月考勤报表 |
+| 截止日期前收到提醒 | 管理用户账号 |
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 后端 | Python 3、FastAPI、SQLAlchemy、SQLite、JWT 登录（bcrypt 加密） |
+| AI 助理 | DeepSeek 对话接口（支持工具调用：建作业、加入课程、签到） |
+| 主界面 | React 19、TanStack Start + Router、Tailwind CSS、shadcn/ui |
+| 旧界面 | 原生 HTML/CSS/JS，由 FastAPI 直接提供 |
+
+## 目录结构
+
+```
+vtc-sas/
+├─ backend/      FastAPI 后端（数据库、API、AI 聊天）
+│  └─ app/routers/v1.py   React 界面用的 /api/v1 接口层
+├─ web/          React 界面（Base44 导出）
+├─ frontend/     旧的静态页面（备用）
+├─ START-ALL.bat 一键启动（后端 + 界面）
+└─ MERGE.md      合并说明
+```
+
+## 启动方法（Windows）
+
+**最简单：双击 `START-ALL.bat`** —— 自动启动两个服务并打开浏览器。
+
+手动启动：
+
+```powershell
+# 1. 后端 -> http://127.0.0.1:8000
+cd backend
+python -m venv venv
+venv\Scripts\python.exe -m pip install -r requirements.txt
+venv\Scripts\python.exe seed.py
+venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# 2. React 界面 -> http://localhost:5173
+cd ..\web
+npm install
+npm run dev
+```
+
+| 服务 | 地址 |
+|---|---|
+| React 界面 | http://localhost:5173 |
+| 旧静态页面 | http://127.0.0.1:8000/login.html |
+| API 文档（Swagger） | http://127.0.0.1:8000/docs |
+
+## 演示账号
+
+| 身份 | 邮箱 | 密码 |
+|---|---|---|
+| 学生 | `student1@example.com` | `student1` |
+| 老师 | `teacher1@example.com` | `teacher1` |
+
+AI 助理需要把 `backend/.env.example` 复制成 `backend/.env` 并填 `DEEPSEEK_API_KEY`；
+没填也能跑，只有聊天接口会返回 503。
+
+## 注意事项
+
+- 这是本地演示版本：用 SQLite 而不是云数据库，没有真实发邮件，密码重置（token 方式）未启用。
+- 学生签到默认只允许学校 IP 段（`172.30.82.0/23`）。在家测试时用老师账号把那行禁用即可。
+- 登录 token 存在浏览器 `localStorage`，正式版应改成 httpOnly Cookie。
+- **开发时不要把项目放在 OneDrive 同步目录里**，否则 OneDrive 锁文件会让 Vite 崩溃；
+  建议移到 `C:\dev\` 这类本地目录。
+- 改了代码记得 push 前先 `git pull`，避免和 GitHub 网页上的改动冲突。
+
+## 团队成员
+
+| 成员 | 负责 |
+|---|---|
+| 丁家俊 Ting Ka Chun | 云端架构、AI 解析、排程算法 |
+| 蔡启成 Tsoi Kai Shing | 前端界面、安卓打包、Chrome 扩展 |
+| 甄杰辉 Yan Kit Fai | 报告、测试、文档、后端支援 |
+
+指导老师：李嘉杰先生（Mr. Li Ka Kit）

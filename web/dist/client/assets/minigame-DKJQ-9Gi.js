@@ -1,1 +1,0 @@
-import{h as e}from"./index-BVulRgI2.js";var t=e;export{t as errorComponent};

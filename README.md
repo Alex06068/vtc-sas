@@ -117,8 +117,8 @@ AI 助理需要把 `backend/.env.example` 複製成 `backend/.env` 並填上 `DE
 | 成員 | 負責範圍 |
 |---|---|
 | 丁家俊（Ting Ka Chun） | 雲端架構、AI 解析、排程演算法 |
-| 蔡繼晟（Tsoi Kai Shing） | 前端介面、Android 打包、Chrome 擴充功能 |
-| 殷杰輝（Yan Kit Fai） | 報告、測試、文件、後端支援 |
+| 蔡繼晟（Tsoi Kai Shing） | Android 打包、Chrome 擴充功能、使用者測試（SUS） |
+| 殷杰輝（Yan Kit Fai） | 前端介面設計與實作、報告、測試、文件、後端支援 |
 
 指導老師：李嘉杰先生（Mr. Li Ka Kit）
 
@@ -150,6 +150,6 @@ React GUI with `npm run dev` on port 5173.
 same SQLite database.
 
 **Team:** Ting Ka Chun (cloud infrastructure, AI parsing, scheduling),
-Tsoi Kai Shing (frontend, Android packaging, Chrome extension),
-Yan Kit Fai (report, testing, documentation, backend support).
+Tsoi Kai Shing (Android packaging, Chrome extension, usability testing),
+Yan Kit Fai (frontend design and implementation, report, testing, documentation, backend support).
 Supervisor: Mr. Li Ka Kit.

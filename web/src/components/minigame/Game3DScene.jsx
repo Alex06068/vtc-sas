@@ -893,26 +893,27 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     const _lookAt = new THREE.Vector3();
     const _fwd = new THREE.Vector3(0, 0, -1);
 
-    // Collision avoidance: every peak is treated as a vertical cylinder. Only the
-    // single most threatening peak decides the safe lane, so the response is stable
-    // (no summed jitter) and the jet always clears the rock face before contact.
-    // Returns the safest X for that lane, or 0 when the lane is clear.
+    // Collision avoidance. Forward is -Z, so a peak is only dangerous while its
+    // Z is NEGATIVE relative to the jet. Only the nearest such peak inside the
+    // jet's lane is considered, which stops the jet from weaving for mountains
+    // that are beside or behind it. Returns the safe X, or 0 when clear.
     function computeAvoid(px, py, pz) {
-      let worst = 0;
+      let nearestDz = -Infinity;
       let safe = 0;
       for (let i = 0; i < peaks.length; i++) {
         const peak = peaks[i];
         const p = peak.mesh.position;
-        const dz = p.z - pz;
-        if (dz < -4 || dz > 14) continue;                // behind, or too far to matter
+        const dz = p.z - pz;                  // < 0 = ahead of the jet
+        if (dz > -1.2 || dz < -18) continue;  // ignore behind us and far away
         const dx = p.x - px;
         const adx = Math.abs(dx);
-        const clearance = peak.radius + 1.4;             // rock radius + safety gap
-        if (adx > clearance) continue;                   // lane is clear
-        // Threat grows as the peak gets closer in Z and overlaps the lane in X.
-        const threat = (1 - adx / clearance) * (1 - Math.max(0, dz) / 16);
-        if (threat <= worst) continue;
-        worst = threat;
+        // The visible rock near the flight level is much narrower than the base
+        // radius, so use a slimmer collider; otherwise side mountains trigger
+        // dodges for no reason.
+        const clearance = peak.radius * 0.5 + 0.9;
+        if (adx > clearance) continue;        // this lane is clear of the rock
+        if (dz <= nearestDz) continue;        // a closer peak already decided
+        nearestDz = dz;
         safe = p.x + (dx >= 0 ? -1 : 1) * (clearance + 0.9);
       }
       return safe;
@@ -1221,7 +1222,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       // Lateral dodge with capped acceleration: the jet eases into and out of the
       // turn (no snapping), yet the top speed is high enough to clear the rock.
       const safeX = computeAvoid(0, 0.35, jet.position.z);
-      const laneX = safeX !== 0 ? THREE.MathUtils.clamp(safeX, -8, 8) : 0;
+      const laneX = safeX !== 0 ? THREE.MathUtils.clamp(safeX, -6, 6) : 0;
       const desiredVel = THREE.MathUtils.clamp((laneX - jetPosX) * 7, -LANE.maxSpeed, LANE.maxSpeed);
       const accelStep = LANE.accel * dt;
       jetVelX += THREE.MathUtils.clamp(desiredVel - jetVelX, -accelStep, accelStep);

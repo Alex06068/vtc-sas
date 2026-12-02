@@ -1,4 +1,4 @@
-﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -372,6 +372,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     // Model-orientation overrides, in degrees: ?px=180&pz=90&ey=90
     // Lets a mis-oriented model be corrected from the browser, no rebuild.
     const _qs = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const tuneOn = _qs.has("tune");
     const _deg = (key, fallback) => {
       const raw = _qs.get(key);
       if (raw === null || raw === "") return fallback;
@@ -914,6 +915,9 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
     const _dir = new THREE.Vector3();
     const _tangent = new THREE.Vector3();
     const _tangent2 = new THREE.Vector3();
+    const _tmpV = new THREE.Vector3();
+    const _tmpU = new THREE.Vector3();
+    const _tmpW = new THREE.Vector3();
     const WORLD_UP = new THREE.Vector3(0, 1, 0);
     const ALT_UP = new THREE.Vector3(0, 0, 1);
 
@@ -1486,25 +1490,27 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
           // Enemy attack run: climb → accelerate → C-turn → fire from behind → return
           const a = t - atk.t0;
           if (atk.phase === "cobra-pull") {
-            // Cobra pose in model space: yaw +210 deg (14 x 15) and pitch
-            // -45 deg (3 x 15) — belly towards the camera, nose swinging back
-            // over the top. Eased in over COBRA.pullDur (3 s).
+            // Nose (group -Z) sweeps from straight ahead, up over the top, to
+            // the player: forward (-Z) -> straight up -> player. Belly is shown
+            // at the top via a roll that peaks mid-pull. Eased over COBRA.pullDur.
             atk.k = Math.min(1, atk.k + dt / COBRA.pullDur);
-            const e = atk.k * atk.k * (3 - 2 * atk.k);
-            tg.rotation.set(
-              THREE.MathUtils.degToRad(-45) * e,
-              THREE.MathUtils.degToRad(210) * e,
-              0,
-              "YXZ"
-            );
+            const kk = atk.k * atk.k * (3 - 2 * atk.k);
+            const toPlayer = _tmpV.copy(jet.position).sub(tg.position);
+            let aimDir;
+            if (kk < 0.5) {
+              aimDir = _tmpW.set(0, 0, -1).lerp(_tmpU.set(0, 1, 0), kk * 2).normalize();
+            } else {
+              aimDir = _tmpU.set(0, 1, 0).lerp(toPlayer, (kk - 0.5) * 2).normalize();
+            }
+            orientAlong(tg, aimDir, -atk.side * Math.sin(kk * Math.PI), dt);
             atk.speed = Math.max(1.6, atk.speed - 1.6 * dt);
-            tg.position.z -= atk.speed * 0.35 * dt;
+            tg.position.z -= atk.speed * 0.3 * dt;
             if (atk.k >= 1) { atk.phase = "cobra-aim"; atk.t0 = t; }
           } else if (atk.phase === "cobra-aim") {
-            // Hold the over-the-top pose: the player sees the belly, then the
-            // missile comes off the rail. This is the readable beat before fire.
-            tg.rotation.set(THREE.MathUtils.degToRad(-45), THREE.MathUtils.degToRad(210), 0, "YXZ");
-            tg.position.z -= atk.speed * 0.3 * dt;
+            // Lock the nose onto the player and fire.
+            const toPlayer = _tmpV.copy(jet.position).sub(tg.position);
+            orientAlong(tg, toPlayer, 0, dt);
+            tg.position.z -= atk.speed * 0.2 * dt;
             if (!atk.fired && a > 0.35) {
               atk.fired = true;
               enemyFire(tg.position);
@@ -1512,19 +1518,12 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
             }
             if (atk.fired && a > COBRA.aimHold) { atk.phase = "cobra-recover"; atk.t0 = t; }
           } else if (atk.phase === "cobra-recover") {
-            // Unwind both axes back to level flight, eased.
+            // Swing the nose back to straight ahead and resume normal flight.
+            orientAlong(tg, _tmpW.set(0, 0, -1), 0, dt);
             atk.k = Math.max(0, atk.k - dt / COBRA.recoverDur);
-            const e = atk.k * atk.k * (3 - 2 * atk.k);
-            tg.rotation.set(
-              THREE.MathUtils.degToRad(-45) * e,
-              THREE.MathUtils.degToRad(210) * e,
-              0,
-              "YXZ"
-            );
             atk.speed = Math.min(7.0, atk.speed + 1.6 * dt);
-            tg.position.z -= atk.speed * 0.35 * dt;
+            tg.position.z -= atk.speed * 0.3 * dt;
             if (atk.k <= 0.001) {
-              tg.rotation.set(0, 0, 0);   // level, nose straight ahead
               atk.phase = null;
             }
           } else if (atk.phase === "run") {

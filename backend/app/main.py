@@ -1,9 +1,9 @@
-from fastapi import FastAPI
+﻿from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
-from .routers import auth, tasks, chat, attendance, courses, calendar, v1
+from .routers import auth, tasks, chat, attendance, courses, calendar, users
 from .db_setup import init_database
 from . import models  # noqa: F401
 import os
@@ -40,7 +40,7 @@ app.include_router(chat.router, prefix="/api/chat", tags=["chat"])
 app.include_router(attendance.router, prefix="/api/attendance", tags=["attendance"])
 app.include_router(courses.router, prefix="/api/courses", tags=["courses"])
 app.include_router(calendar.router, prefix="/api/calendar", tags=["calendar"])
-app.include_router(v1.router)
+app.include_router(users.router, prefix="/api/users", tags=["users"])
 
 # Hashed JS/CSS bundles, the 3D models and the hero image.
 for folder, mount in (("assets", "/assets"), ("models", "/models")):

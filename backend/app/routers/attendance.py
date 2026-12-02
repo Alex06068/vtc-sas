@@ -150,3 +150,24 @@ def update_school_network(
     db.commit()
     db.refresh(row)
     return _network_payload(row)
+
+
+@router.get("/records")
+def attendance_records(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Attendance rows for the caller (teachers see every student's rows)."""
+    query = db.query(Attendance)
+    if current_user.role != "teacher":
+        query = query.filter(Attendance.user_id == current_user.id)
+    rows = query.order_by(Attendance.date.desc()).all()
+    codes = {course.id: course.code for course in db.query(Course).all()}
+    return [
+        {
+            "id": row.id,
+            "date": row.date,
+            "status": row.status,
+            "user_id": row.user_id,
+            "course_id": row.course_id,
+            "course_code": codes.get(row.course_id, ""),
+        }
+        for row in rows
+    ]

@@ -50,7 +50,7 @@ vtc-sas/
 │  │     ├─ attendance.py  簽到與考勤
 │  │     ├─ calendar.py    日曆與香港公眾假期
 │  │     ├─ chat.py        DeepSeek 聊天機械人
-│  │     └─ v1.py          React 介面使用的 /api/v1 介面層
+│  │     └─ users.py       老師用的用戶管理介面
 │  ├─ seed.py              示範資料（可重複執行）
 │  └─ vtcsas.db            SQLite 資料庫
 ├─ web/                  React 介面（Base44 匯出）
@@ -90,15 +90,21 @@ venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 AI 助理需要把 `backend/.env.example` 複製成 `backend/.env` 並填上 `DEEPSEEK_API_KEY`；
 沒有填也能執行，只有聊天介面會回傳 503。
 
-## 介面說明
+## 介面與 API
 
-同一個 FastAPI 服務提供兩套介面：
+只有一套 API，由 Alan 撰寫，位於 `/api/*`（auth、courses、tasks、attendance、calendar、chat、users）。
+React 介面直接呼叫這些端點，`web/src/api/localClient.js` 只做欄位名稱轉換
+（`due_date` → `due`、`weighting` → `weight` 等），沒有任何重複的後端邏輯。
 
-- `/api/*` —— 舊靜態頁面使用（`/api/auth/login`、`/api/courses/my`、`/api/tasks/`…）
-- `/api/v1/*` —— React 介面使用（`/api/v1/students/login`、`/api/v1/courses`、
-  `/api/v1/assignments`、`/api/v1/attendance`、`/api/v1/ai/chat`…）
-
-兩套都讀同一個資料庫，所以兩個介面看到的資料一致。
+| 前端頁面 | 呼叫的端點 |
+|---|---|
+| 登入／註冊／個人資料 | `/api/auth/login`、`/api/auth/register`、`/api/auth/me` |
+| 我的課程 | `/api/courses/my` |
+| 作業列表／新增／修改／刪除 | `/api/tasks/`、`/api/tasks/{id}` |
+| 考勤 | `/api/attendance/records`、`/api/attendance/checkin` |
+| 提醒 | 由作業資料在瀏覽器計算（7 天內到期） |
+| 用戶管理（老師） | `/api/users/`、`/api/users/invite`、`/api/users/promote` |
+| AI 助理 | `/api/chat/` |
 
 ## 注意事項
 
@@ -166,7 +172,7 @@ vtc-sas/
 │  │     ├─ attendance.py    check-in, records, school networks
 │  │     ├─ calendar.py      calendar events and HK holidays
 │  │     ├─ chat.py          DeepSeek chatbot with tool calling
-│  │     └─ v1.py            /api/v1 contract used by the React GUI
+│  │     └─ users.py         teacher-side user management
 │  ├─ seed.py                demo data (idempotent)
 │  └─ vtcsas.db              SQLite database
 ├─ web/                    React GUI (Base44 export)
@@ -210,18 +216,22 @@ venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 The chatbot needs `DEEPSEEK_API_KEY` in `backend/.env` (copy `backend/.env.example`).
 Without it the API still runs; only `POST /api/chat/` returns 503.
 
-## API surface
+## API
 
-Two prefixes are served by the same FastAPI app:
+There is a single API, written by Alan, under `/api/*` (auth, courses, tasks,
+attendance, calendar, chat, users). The React GUI calls those endpoints directly;
+`web/src/api/localClient.js` only renames fields (`due_date` → `due`,
+`weighting` → `weight`) and keeps no business logic of its own.
 
-- `/api/*` — original endpoints used by the legacy static pages
-  (`/api/auth/login`, `/api/courses/my`, `/api/tasks/`, `/api/attendance/*`,
-  `/api/calendar/*`, `/api/chat/`).
-- `/api/v1/*` — camelCase contract used by the React GUI
-  (`/api/v1/students/login`, `/api/v1/staff/login`, `/api/v1/courses`,
-  `/api/v1/assignments`, `/api/v1/attendance`, `/api/v1/reminders`,
-  `/api/v1/users`, `/api/v1/ai/chat`). Implemented in `backend/app/routers/v1.py`
-  on top of the same database, so both UIs show the same data.
+| GUI page | Endpoints |
+|---|---|
+| Sign in / register / profile | `/api/auth/login`, `/api/auth/register`, `/api/auth/me` |
+| My courses | `/api/courses/my` |
+| Assignments list / create / update / delete | `/api/tasks/`, `/api/tasks/{id}` |
+| Attendance | `/api/attendance/records`, `/api/attendance/checkin` |
+| Reminders | derived in the browser from assignments due within 7 days |
+| User management (teacher) | `/api/users/`, `/api/users/invite`, `/api/users/promote` |
+| AI assistant | `/api/chat/` |
 
 ## Notes and limitations
 

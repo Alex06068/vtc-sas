@@ -1,1 +1,0 @@
-import{h as e}from"./index-C0WlseFd.js";var t=e;export{t as errorComponent};

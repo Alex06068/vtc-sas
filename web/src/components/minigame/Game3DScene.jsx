@@ -376,7 +376,8 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       return Number.isFinite(value) ? (value * Math.PI) / 180 : fallback;
     };
     const PLAYER_ROT = { x: _deg("px", 0), y: _deg("py", MODEL_YAW.player), z: _deg("pz", 0) };
-    const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", MODEL_YAW.enemy), z: _deg("ez", 0) };
+    const ENEMY_YAW = MODEL_YAW.enemy + Math.PI;   // Su-35 art faces the opposite way to the F-15
+const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0) };
     // Player aircraft. A procedural F-15EX is built immediately so the scene is
     // never empty; if `web/public/models/jet.glb` exists it replaces it on load.
     const jet = new THREE.Group();

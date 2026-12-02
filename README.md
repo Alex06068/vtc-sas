@@ -1,12 +1,20 @@
-﻿# VTC 智慧學業排程系統（VTC-SAS）
+# VTC 智慧學業排程系統（VTC-SAS） / VTC Smart Academic Scheduler
 
-一站式學生學業平台：課程、作業、考勤、AI 學習助理與日曆集中在同一個網站，
-不用再逐個 Moodle 頁面和 Excel 表格去查。
+一站式學生學業平台，把課程、作業、考勤、AI 學習助理與日曆集中在同一個網站。
+A student academic portal that puts courses, assignments, attendance, an AI study
+assistant and a calendar in one place.
 
 香港專業教育學院（李惠利）· 雲端與數據中心管理高級文憑（IT114115）
 ITE4116M 畢業專題研習 · 2026/27 學年
 
+ITE4116M Final Year Project · HD in Cloud and Data Centre Administration (IT114115) ·
+IVE (Lee Wai Lee) · Academic Year 2026/27
+
+> 中文版在前，English version below. ／ Chinese first, English second.
+
 ---
+
+# 中文（繁體）
 
 ## 功能一覽
 
@@ -46,10 +54,6 @@ vtc-sas/
 │  ├─ seed.py              示範資料（可重複執行）
 │  └─ vtcsas.db            SQLite 資料庫
 ├─ web/                  React 介面（Base44 匯出）
-│  └─ src/
-│     ├─ routes/           各頁面（student／teacher／登入）
-│     ├─ components/       介面元件
-│     └─ api/localClient.js  連接 FastAPI 的客戶端
 ├─ frontend/             舊靜態介面（備用，由 8000 端口提供）
 ├─ START-ALL.bat         一鍵啟動（後端 + 介面）
 └─ MERGE.md              兩個版本的合併說明
@@ -99,7 +103,7 @@ AI 助理需要把 `backend/.env.example` 複製成 `backend/.env` 並填上 `DE
 - `/api/v1/*` —— React 介面使用（`/api/v1/students/login`、`/api/v1/courses`、
   `/api/v1/assignments`、`/api/v1/attendance`、`/api/v1/ai/chat`…）
 
-兩套都讀同一個資料庫，所以兩個介面看到的資料是一致的。
+兩套都讀同一個資料庫，所以兩個介面看到的資料一致。
 
 ## 注意事項
 
@@ -129,27 +133,128 @@ AI 助理需要把 `backend/.env.example` 複製成 `backend/.env` 並填上 `DE
 
 ---
 
-# English summary
+# English
 
-**VTC Smart Academic Scheduler (VTC-SAS)** — a student academic portal for VTC Higher
-Diploma students, built for ITE4116M Final Year Project.
+## What it does
+
+| For students | For teachers |
+|---|---|
+| See every course, class time and instructor | Manage courses and class schedules |
+| Track assignments with weighting and due dates | Post assignments individually or in bulk |
+| Check attendance history and attendance rate | Take attendance per class and per student |
+| Ask the AI assistant about deadlines or schedules | View monthly attendance reports |
+| Get reminders before a deadline | Manage user accounts |
+
+## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Backend | Python 3, FastAPI, SQLAlchemy, SQLite, JWT (bcrypt) |
-| AI assistant | DeepSeek chat completions with tool calling |
+| Backend | Python 3, FastAPI, SQLAlchemy, SQLite, JWT auth (bcrypt hashing) |
+| AI assistant | DeepSeek chat completions with tool calling (create assignments, join courses, check in) |
 | GUI | React 19, TanStack Start + Router, Tailwind CSS, shadcn/ui |
-| Legacy UI | Static HTML/CSS/JS served by FastAPI |
+| Legacy UI | Static HTML/CSS/JS served directly by FastAPI |
 
-**Run it:** double-click `START-ALL.bat`, or start the backend on port 8000 and the
-React GUI with `npm run dev` on port 5173.
+## Project structure
 
-**Demo accounts:** `student1@example.com` / `student1`, `teacher1@example.com` / `teacher1`.
+```
+vtc-sas/
+├─ backend/                FastAPI application
+│  ├─ app/
+│  │  ├─ main.py             app factory, page routes, router registration
+│  │  ├─ models.py           SQLAlchemy models (users, courses, tasks, attendance, …)
+│  │  ├─ db_setup.py         table creation on startup
+│  │  ├─ school_ip.py        school-network check for student check-in
+│  │  └─ routers/
+│  │     ├─ auth.py          register / login / JWT
+│  │     ├─ courses.py       courses, enrollment, modules
+│  │     ├─ tasks.py         assignments
+│  │     ├─ attendance.py    check-in, records, school networks
+│  │     ├─ calendar.py      calendar events and HK holidays
+│  │     ├─ chat.py          DeepSeek chatbot with tool calling
+│  │     └─ v1.py            /api/v1 contract used by the React GUI
+│  ├─ seed.py                demo data (idempotent)
+│  └─ vtcsas.db              SQLite database
+├─ web/                    React GUI (Base44 export)
+│  └─ src/
+│     ├─ routes/             file-based pages (student / teacher / auth)
+│     ├─ components/         UI components (ui/ = shadcn primitives)
+│     └─ api/localClient.js  typed client for the FastAPI backend
+├─ frontend/               Legacy static UI served by FastAPI on port 8000
+├─ START-ALL.bat           starts backend and GUI together (Windows)
+└─ MERGE.md                notes on how the two code bases were merged
+```
 
-**Endpoints:** `/api/*` for the legacy pages, `/api/v1/*` for the React GUI, both on the
-same SQLite database.
+## Quick start (Windows)
 
-**Team:** Ting Ka Chun (cloud infrastructure, AI parsing, scheduling),
-Tsoi Kai Shing (Android packaging, Chrome extension, usability testing, report and documentation),
-Yin Kit Fai (frontend design and implementation, testing, backend support).
-Supervisor: Mr. Li Ka Kit.
+**One click:** double-click `START-ALL.bat`. It starts both servers and opens the browser.
+
+**Manual:**
+
+```powershell
+# 1. Backend -> http://127.0.0.1:8000
+cd backend
+python -m venv venv
+venv\Scripts\python.exe -m pip install -r requirements.txt
+venv\Scripts\python.exe seed.py
+venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# 2. React GUI -> http://localhost:5173
+cd ..\web
+npm install
+npm run dev
+```
+
+| Service | URL |
+|---|---|
+| React GUI | http://localhost:5173 |
+| Legacy pages | http://127.0.0.1:8000/login.html |
+| API docs (Swagger) | http://127.0.0.1:8000/docs |
+
+## Demo accounts
+
+| Role | Email | Password |
+|---|---|---|
+| Student | `student1@example.com` | `student1` |
+| Teacher | `teacher1@example.com` | `teacher1` |
+
+The chatbot needs `DEEPSEEK_API_KEY` in `backend/.env` (copy `backend/.env.example`).
+Without it the API still runs; only `POST /api/chat/` returns 503.
+
+## API surface
+
+Two prefixes are served by the same FastAPI app:
+
+- `/api/*` — original endpoints used by the legacy static pages
+  (`/api/auth/login`, `/api/courses/my`, `/api/tasks/`, `/api/attendance/*`,
+  `/api/calendar/*`, `/api/chat/`).
+- `/api/v1/*` — camelCase contract used by the React GUI
+  (`/api/v1/students/login`, `/api/v1/staff/login`, `/api/v1/courses`,
+  `/api/v1/assignments`, `/api/v1/attendance`, `/api/v1/reminders`,
+  `/api/v1/users`, `/api/v1/ai/chat`). Implemented in `backend/app/routers/v1.py`
+  on top of the same database, so both UIs show the same data.
+
+## Notes and limitations
+
+- Local demo build: SQLite instead of a managed database, no email delivery, and
+  password reset by token is disabled.
+- Student check-in is restricted to school IP ranges once `school_networks` has an
+  enabled row (seeded with `172.30.82.0/23`). Disable it as a teacher to test from home.
+- Session tokens are stored in `localStorage`; production would use httpOnly cookies.
+- Keep the repository outside a OneDrive-synced folder when running `npm run dev`,
+  otherwise OneDrive file locks can crash the Vite watcher.
+- After editing files on the GitHub web UI, run `git pull` before pushing locally.
+
+## Team
+
+| Member | Responsibility |
+|---|---|
+| Ting Ka Chun | Cloud infrastructure, AI parsing, scheduling algorithm |
+| Tsoi Kai Shing | Android packaging, Chrome extension, usability testing (SUS), report and documentation |
+| Yin Kit Fai | Frontend design and implementation, testing, backend support |
+
+Supervisor: Mr. Li Ka Kit
+
+## Further documents
+
+- [APPLY.md](APPLY.md) — how to run the demo, seed data, calendar and chatbot notes
+- [MERGE.md](MERGE.md) — how the Base44 React GUI was merged with the FastAPI backend

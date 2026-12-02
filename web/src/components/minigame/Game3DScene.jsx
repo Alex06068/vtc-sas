@@ -1,4 +1,4 @@
-﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -496,6 +496,8 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     const jetState = { roll: 0, pitch: -0.08, yaw: 0 };
     let recoil = 0;
     let missileIndex = 0;
+    let attackCount = 0;        // every third attack is the cobra manoeuvre
+    const _pitchEuler = new THREE.Euler(0, 0, 0, "YXZ");
     let jetPosX = 0;  // current lateral position
     let jetVelX = 0;  // lateral velocity, integrated with a capped acceleration
 
@@ -1112,7 +1114,33 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
         "lead-snap":   { p1: [0.8, 1.4, -3.8],  ap: [1.4, 1.0, -3.2],  dur: 1.25, energy: 0.80, roll: 0.50 },
       };
       const ids = Object.keys(table);
-      const maneuver = ids[(Math.random() * ids.length) | 0];
+      // Every third attack is the signature "cobra" (Pugachev) manoeuvre: a hard
+      // nose-up pull that bleeds speed, points the aircraft back at the player,
+      // fires, then recovers to level flight. Ported from the Unity
+      // CobraAttackManeuver state machine.
+      attackCount += 1;
+      const maneuver = attackCount % 3 === 0 ? "cobra" : ids[(Math.random() * ids.length) | 0];
+      if (maneuver === "cobra") {
+        t.userData.attack = {
+          phase: "cobra-pull",
+          t0: clock.elapsedTime,
+          maneuver,
+          pitch: 0,          // degrees, +up
+          speed: 7.0,        // units/s along -Z while the nose is up
+          fired: false,
+          side,
+          behindPos: behind,
+          base,
+          returnDur: 0.85,
+        };
+        cameraCue = {
+          t0: clock.elapsedTime,
+          dur: 2.8,
+          pos: new THREE.Vector3(start.x + side * 3.2, start.y + 1.4, start.z + 5.0),
+          look: start.clone(),
+        };
+        return;
+      }
       const spec = table[maneuver];
 
       const p1 = start.clone().add(new THREE.Vector3(side * spec.p1[0], spec.p1[1], spec.p1[2]));
@@ -1403,7 +1431,46 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
         if (atk && atk.phase) {
           // Enemy attack run: climb → accelerate → C-turn → fire from behind → return
           const a = t - atk.t0;
-          if (atk.phase === "run") {
+          if (atk.phase === "cobra-pull") {
+            // Cobra: 120 deg/s nose-up authority, speed bleeding off with the
+            // rising angle of attack. Ported from CobraAttackManeuver.
+            atk.pitch = Math.min(110, atk.pitch + 120 * dt);
+            atk.speed = Math.max(1.6, atk.speed - 4.5 * dt);
+            tg.position.z -= atk.speed * dt;
+            tg.position.y += Math.sin((atk.pitch * Math.PI) / 180) * dt * 0.5;
+            _pitchEuler.set((atk.pitch * Math.PI) / 180, Math.sin(t * 0.7) * 0.04, -0.12 * atk.side);
+            tg.quaternion.setFromEuler(_pitchEuler);
+            if (atk.pitch >= 110) { atk.phase = "cobra-fire"; atk.t0 = t; }
+          } else if (atk.phase === "cobra-fire") {
+            // Nose is past vertical: point the cone at the player and shoot.
+            _pitchEuler.set((110 * Math.PI) / 180, Math.sin(t * 0.7) * 0.04, -0.12 * atk.side);
+            tg.quaternion.setFromEuler(_pitchEuler);
+            tg.position.z -= atk.speed * dt;
+            _tangent.set(0, 0, -1).applyQuaternion(tg.quaternion);
+            _lookAt.copy(jet.position).sub(tg.position).normalize();
+            const cone = THREE.MathUtils.radToDeg(_tangent.angleTo(_lookAt));
+            if (!atk.fired && (cone < 45 || a > 0.7)) {
+              atk.fired = true;
+              enemyFire(tg.position);
+              atk.t0 = t;
+            }
+            if (atk.fired && a > 0.5) { atk.phase = "cobra-recover"; atk.t0 = t; }
+          } else if (atk.phase === "cobra-recover") {
+            // 90 deg/s recovery back to level flight, speed returning to normal.
+            atk.pitch = Math.max(0, atk.pitch - 90 * dt);
+            atk.speed = Math.min(7.0, atk.speed + 3.0 * dt);
+            tg.position.z -= atk.speed * dt;
+            _pitchEuler.set(
+              (atk.pitch * Math.PI) / 180,
+              Math.sin(t * 0.7) * 0.04,
+              -0.12 * atk.side * (atk.pitch / 110)
+            );
+            tg.quaternion.setFromEuler(_pitchEuler);
+            if (atk.pitch <= 0.1) {
+              tg.rotation.set(0, 0, 0);   // level, nose straight ahead
+              atk.phase = null;
+            }
+          } else if (atk.phase === "run") {
             const k = Math.min(1, a / atk.runDur);
             // Energy profile: a high yo-yo bleeds speed on the climb and
             // accelerates through the dive; a low yo-yo builds speed first and

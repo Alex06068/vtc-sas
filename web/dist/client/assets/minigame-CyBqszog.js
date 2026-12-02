@@ -1,1 +1,0 @@
-import{h as e}from"./index-Cx7DVMF6.js";var t=e;export{t as errorComponent};

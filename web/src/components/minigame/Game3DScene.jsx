@@ -1,4 +1,4 @@
-﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -1420,6 +1420,12 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
           tg.rotation.z = Math.sin(t * 0.6 + i) * 0.08 + (tg.userData.posX - TARGET_X[i]) * 0.14;
           tg.rotation.y = Math.sin(t * 0.5 + i) * 0.08; // neutral heading: nose away from the player
           tg.rotation.x = 0;
+        }
+        // Keep the A/B/C/D tag readable: shrink it as the camera gets close, so a
+        // passing enemy cannot fill the screen with one giant letter.
+        if (tg.userData.label) {
+          const camDist = tg.position.distanceTo(camera.position);
+          tg.userData.label.scale.setScalar(THREE.MathUtils.clamp(camDist * 0.075, 0.18, 0.9));
         }
       });
 

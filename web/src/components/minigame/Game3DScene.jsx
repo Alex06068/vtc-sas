@@ -1353,10 +1353,25 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
               u * u * s.y + 2 * u * e * c.y + e * e * b.y,
               u * u * s.z + 2 * u * e * c.z + e * e * b.z
             );
-            tg.rotation.z = -0.3 * Math.sin(Math.min(1, k) * Math.PI);
-            if (k >= 1) { tg.position.copy(atk.base); tg.userData.posX = atk.base.x; atk.phase = null; }
+            // Fly the return leg nose-first too, otherwise the jet slides home
+            // backwards with the nose still pointing at the player.
+            _tangent.set(
+              2 * u * (c.x - s.x) + 2 * e * (b.x - c.x),
+              2 * u * (c.y - s.y) + 2 * e * (b.y - c.y),
+              2 * u * (c.z - s.z) + 2 * e * (b.z - c.z)
+            );
+            if (_tangent.lengthSq() > 1e-6) {
+              _lookAt.copy(tg.position).add(_tangent);
+              tg.lookAt(_lookAt);
+              tg.rotateZ(0.3 * atk.side * Math.sin(Math.PI * k)); // bank through the turn
+            }
+            if (k >= 1) {
+              tg.position.copy(atk.base);
+              tg.userData.posX = atk.base.x;
+              tg.rotation.set(0, 0, 0); // neutral heading: nose points away from the player (-Z)
+              atk.phase = null;
+            }
           }
-          tg.rotation.y = Math.sin(t * 0.5 + i) * 0.08; // stays facing forward (-z)
         } else {
           const safeTargetX = computeAvoid(TARGET_X[i], tg.userData.baseY, TARGET_Z);
           const tx = safeTargetX !== 0
@@ -1366,7 +1381,6 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
           tg.position.x = tg.userData.posX;
           tg.position.y = tg.userData.baseY + Math.sin(t * 1.4 + tg.userData.bob) * 0.22;
           tg.rotation.z = Math.sin(t * 0.6 + i) * 0.08 + (tg.userData.posX - TARGET_X[i]) * 0.14;
-          tg.rotation.y = Math.sin(t * 0.5 + i) * 0.08;
         }
       });
 

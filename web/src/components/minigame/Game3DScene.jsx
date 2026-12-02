@@ -1381,6 +1381,8 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
           tg.position.x = tg.userData.posX;
           tg.position.y = tg.userData.baseY + Math.sin(t * 1.4 + tg.userData.bob) * 0.22;
           tg.rotation.z = Math.sin(t * 0.6 + i) * 0.08 + (tg.userData.posX - TARGET_X[i]) * 0.14;
+          tg.rotation.y = Math.sin(t * 0.5 + i) * 0.08; // neutral heading: nose away from the player
+          tg.rotation.x = 0;
         }
       });
 

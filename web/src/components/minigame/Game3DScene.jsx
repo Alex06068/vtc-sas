@@ -287,7 +287,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     // Soft contact shadows (disabled automatically on slow devices, see qualityTick)
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = false; // nothing receives ground shadows: skip the extra pass
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     mount.appendChild(renderer.domElement);
 
@@ -576,7 +576,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     const rockHigh = new THREE.Color(0x46596f);
 
     function makeMountainGeometry(baseRadius, height, seed) {
-      const geo = new THREE.ConeGeometry(baseRadius, height, 24, 14);
+      const geo = new THREE.ConeGeometry(baseRadius, height, 18, 10);
       const pos = geo.attributes.position;
       const colors = new Float32Array(pos.count * 3);
       const rand = (a, b = 0) => {
@@ -633,9 +633,9 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       const mesh = new THREE.Mesh(makeMountainGeometry(baseRadius, h, x * 3.7 + z * 1.3), mountainMat);
       mesh.position.set(x, h / 2 - 9, z);
       mesh.rotation.y = Math.random() * Math.PI * 2;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = false;
       mountains.add(mesh);
-      peaks.push({ mesh, speed, farH: h });
+      peaks.push({ mesh, radius: baseRadius * 0.78, speed, farH: h });
     }
 
     const sideX = () => (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 24);
@@ -887,25 +887,29 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     const _dir = new THREE.Vector3();
     const _fwd = new THREE.Vector3(0, 0, -1);
 
-    // Mountain avoidance: returns a lateral + vertical push away from any peak near pos
+    // Collision avoidance: every peak is treated as a vertical cylinder. Only the
+    // single most threatening peak decides the safe lane, so the response is stable
+    // (no summed jitter) and the jet always clears the rock face before contact.
+    // Returns the safest X for that lane, or 0 when the lane is clear.
     function computeAvoid(px, py, pz) {
-      let ax = 0;
+      let worst = 0;
+      let safe = 0;
       for (let i = 0; i < peaks.length; i++) {
-        const p = peaks[i].mesh.position;
+        const peak = peaks[i];
+        const p = peak.mesh.position;
         const dz = p.z - pz;
-        const dn = (dz + 3) / 11; // normalize across the [-3, 8] window
-        if (dn <= 0 || dn >= 1) continue; // only peaks ahead or just passing
+        if (dz < -4 || dz > 14) continue;                // behind, or too far to matter
         const dx = p.x - px;
         const adx = Math.abs(dx);
-        if (adx > 9) continue;
-        const wz = dn * dn * (3 - 2 * dn); // smoothstep: 0 at both window edges, no hard cutoff
-        const w = wz * (1 - adx / 9);
-        if (w <= 0) continue;
-        // continuous push direction: follows dx and passes smoothly through 0 (no sign-flip twitch)
-        const dir = adx < 0.08 ? (i % 2 ? 1 : -1) : dx / adx;
-        ax += -dir * w * 2.6;
+        const clearance = peak.radius + 1.4;             // rock radius + safety gap
+        if (adx > clearance) continue;                   // lane is clear
+        // Threat grows as the peak gets closer in Z and overlaps the lane in X.
+        const threat = (1 - adx / clearance) * (1 - Math.max(0, dz) / 16);
+        if (threat <= worst) continue;
+        worst = threat;
+        safe = p.x + (dx >= 0 ? -1 : 1) * (clearance + 0.9);
       }
-      return ax;
+      return safe;
     }
 
     function fireAt(i, correct) {
@@ -1197,8 +1201,13 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       // Recoil pushes the jet back, then settles
       recoil *= Math.pow(0.02, dt);
 
-      const pjAx = computeAvoid(0, 0.35, jet.position.z);
-      jetPosX += (pjAx * 0.5 - jetPosX) * (1 - Math.pow(0.0015, dt)); // smooth lateral dodge, no snap
+      // Dodge at a bounded lateral speed instead of a slow exponential chase, so
+      // the jet cannot reach the mountain before the movement completes.
+      const safeX = computeAvoid(0, 0.35, jet.position.z);
+      const laneX = safeX !== 0 ? THREE.MathUtils.clamp(safeX, -8, 8) : 0;
+      const maxStep = 20 * dt;
+      const delta = laneX - jetPosX;
+      jetPosX += Math.abs(delta) <= maxStep ? delta : Math.sign(delta) * maxStep;
       jet.position.x = jetPosX;
       jet.position.y = 0.35 + Math.sin(t * 1.5) * 0.05;
       jet.position.z = 1.4 + recoil;
@@ -1316,9 +1325,11 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
           }
           tg.rotation.y = Math.sin(t * 0.5 + i) * 0.08; // stays facing forward (-z)
         } else {
-          const av = computeAvoid(TARGET_X[i], tg.userData.baseY, TARGET_Z);
-          const tx = TARGET_X[i] + av;
-          tg.userData.posX += (tx - tg.userData.posX) * (1 - Math.pow(0.0015, dt)); // smooth lateral dodge, no snap
+          const safeTargetX = computeAvoid(TARGET_X[i], tg.userData.baseY, TARGET_Z);
+          const tx = safeTargetX !== 0
+            ? THREE.MathUtils.clamp(safeTargetX, TARGET_X[i] - 2.4, TARGET_X[i] + 2.4)
+            : TARGET_X[i];
+          tg.userData.posX += (tx - tg.userData.posX) * (1 - Math.pow(0.02, dt));
           tg.position.x = tg.userData.posX;
           tg.position.y = tg.userData.baseY + Math.sin(t * 1.4 + tg.userData.bob) * 0.22;
           tg.rotation.z = Math.sin(t * 0.6 + i) * 0.08 + (tg.userData.posX - TARGET_X[i]) * 0.14;

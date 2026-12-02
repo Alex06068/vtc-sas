@@ -488,11 +488,15 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     let missileIndex = 0;
     let jetPosX = 0; // smoothed lateral position — removes twitch from mountain avoidance
 
-    // Enemy SU-30 targets
+    // Enemy Su-30 targets (procedural now, replaced by models/enemy.glb when present)
     const targets = [];
+    const enemyModelSlots = [];
     for (let i = 0; i < TARGET_COUNT; i++) {
-      const g = buildSu30();
-      g.rotation.y = 0; // facing forward: nose points away from the player (-z)
+      const chassis = buildSu30();
+      chassis.rotation.y = 0; // facing forward: nose points away from the player (-z)
+      const g = new THREE.Group();
+      g.add(chassis);
+      enemyModelSlots.push({ group: g, chassis });
       const sprite = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: makeLabelTexture(String.fromCharCode(65 + i), "#ffd9a0"), transparent: true })
       );
@@ -504,6 +508,38 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       targets.push(g);
       scene.add(g);
     }
+
+    // Replace the procedural Su-30 with models/enemy.glb once it is available.
+    // Each target gets its own clone (geometry/material are shared by reference).
+    new GLTFLoader().load(
+      "/models/enemy.glb",
+      (gltf) => {
+        const source = gltf.scene;
+        source.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(source);
+        const size = bounds.getSize(new THREE.Vector3());
+        const scale = 2.7 / Math.max(size.x, size.y, size.z || 1);
+        source.scale.setScalar(scale);
+        source.updateMatrixWorld(true);
+        const scaledBox = new THREE.Box3().setFromObject(source);
+        const center = scaledBox.getCenter(new THREE.Vector3());
+        source.position.sub(center);
+        source.rotation.y = 0;
+        source.traverse((child) => {
+          if (!child.isMesh) return;
+          child.castShadow = true;
+          child.receiveShadow = true;
+        });
+        enemyModelSlots.forEach(({ group, chassis }) => {
+          const clone = source.clone(true);
+          group.remove(chassis);
+          disposeTree(chassis);
+          group.add(clone);
+        });
+      },
+      undefined,
+      () => {}
+    );
 
     // Streaming starfield
     const starCount = 450;

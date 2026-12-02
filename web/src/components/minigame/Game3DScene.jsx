@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -13,7 +13,7 @@ const TARGET_Z = -13;
 //   player  +90deg -> nose away from the camera (-Z)
 //   enemy   -90deg -> nose toward the player (+Z)
 // If a replacement model faces the other way, flip the sign here only.
-const MODEL_YAW = { player: Math.PI / 2, enemy: Math.PI / 2 };
+const MODEL_YAW = { player: -Math.PI / 2, enemy: -Math.PI / 2 };
 
 // Lateral dodge feel: lower accel = softer start, higher maxSpeed = stronger dodge.
 const LANE = { maxSpeed: 19, accel: 90 };

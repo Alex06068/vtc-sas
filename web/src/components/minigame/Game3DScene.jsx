@@ -889,6 +889,8 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     ];
     // scratch vectors to avoid per-frame allocations
     const _dir = new THREE.Vector3();
+    const _tangent = new THREE.Vector3();
+    const _lookAt = new THREE.Vector3();
     const _fwd = new THREE.Vector3(0, 0, -1);
 
     // Collision avoidance: every peak is treated as a vertical cylinder. Only the
@@ -1055,22 +1057,33 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       const start = t.position.clone();
       const behind = new THREE.Vector3(jet.position.x * 0.4, 1.4, 15);
       const base = new THREE.Vector3(TARGET_X[i], TARGET_Y[i], TARGET_Z);
-      // C-shape arc control points: swoop up and out to one side, like a real fighter turn
-      const diveCtrl = start.clone().lerp(behind, 0.5);
-      diveCtrl.y += 2.8;
-      diveCtrl.x += 3.5;
+      const side = Math.sign(start.x - jet.position.x) || 1;
+
+      // The attack run is a C, not a straight line: pull the nose up, accelerate,
+      // arc over the player, then settle behind them.
+      //   p0 start -> p1 climb (nose up) -> p2 apex (above/side) -> p3 behind
+      const climb = start.clone().add(new THREE.Vector3(side * 0.6, 3.6, -0.6));
+      const apex = new THREE.Vector3(
+        jet.position.x + side * 6.2,
+        Math.max(start.y, 1.4) + 4.0,
+        (start.z + behind.z) * 0.5
+      );
+
       const returnCtrl = behind.clone().lerp(base, 0.5);
       returnCtrl.y += 2.4;
       returnCtrl.x += 3.5;
       t.userData.attack = {
-        phase: "dive",
+        phase: "run",
         t0: clock.elapsedTime,
-        diveDur: 1.2,
+        runDur: 2.15,
         returnDur: 1.2,
-        startPos: start,
+        p0: start,
+        p1: climb,
+        p2: apex,
+        p3: behind,
+        side,
         behindPos: behind,
         base,
-        diveCtrl,
         returnCtrl,
       };
       // Cinematic rear close-up on the attacking enemy
@@ -1298,23 +1311,36 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
         if (!tg.userData.alive) return;
         const atk = tg.userData.attack;
         if (atk && atk.phase) {
-          // Enemy attack run: dive behind the player → fire → return to base
+          // Enemy attack run: climb → accelerate → C-turn → fire from behind → return
           const a = t - atk.t0;
-          if (atk.phase === "dive") {
-            const k = Math.min(1, a / atk.diveDur);
-            const e = k * k * (3 - 2 * k); // smoothstep — smoother in/out
-            const u = 1 - e;
-            const s = atk.startPos, c = atk.diveCtrl, b = atk.behindPos;
+          if (atk.phase === "run") {
+            const k = Math.min(1, a / atk.runDur);
+            // Ease in (nose up, build speed) then hold speed through the arc.
+            const u = k * k * (3 - 2 * k);
+            const iu = 1 - u;
+            const p0 = atk.p0, p1 = atk.p1, p2 = atk.p2, p3 = atk.p3;
             tg.position.set(
-              u * u * s.x + 2 * u * e * c.x + e * e * b.x,
-              u * u * s.y + 2 * u * e * c.y + e * e * b.y,
-              u * u * s.z + 2 * u * e * c.z + e * e * b.z
+              iu * iu * iu * p0.x + 3 * iu * iu * u * p1.x + 3 * iu * u * u * p2.x + u * u * u * p3.x,
+              iu * iu * iu * p0.y + 3 * iu * iu * u * p1.y + 3 * iu * u * u * p2.y + u * u * u * p3.y,
+              iu * iu * iu * p0.z + 3 * iu * iu * u * p1.z + 3 * iu * u * u * p2.z + u * u * u * p3.z
             );
-            tg.rotation.z = -0.4 * Math.sin(Math.min(1, k) * Math.PI); // bank into the turn, level at ends
+            // Tangent of the curve = flight direction, so the nose leads the turn.
+            _tangent.set(
+              3 * iu * iu * (p1.x - p0.x) + 6 * iu * u * (p2.x - p1.x) + 3 * u * u * (p3.x - p2.x),
+              3 * iu * iu * (p1.y - p0.y) + 6 * iu * u * (p2.y - p1.y) + 3 * u * u * (p3.y - p2.y),
+              3 * iu * iu * (p1.z - p0.z) + 6 * iu * u * (p2.z - p1.z) + 3 * u * u * (p3.z - p2.z)
+            );
+            if (_tangent.lengthSq() > 1e-6) {
+              _lookAt.copy(tg.position).add(_tangent);
+              tg.lookAt(_lookAt);
+              tg.rotateZ(-0.55 * atk.side * Math.sin(Math.PI * k)); // bank into the C
+            }
             if (k >= 1) { atk.phase = "fire"; atk.t0 = t; enemyFire(tg.position); }
           } else if (atk.phase === "fire") {
             tg.position.copy(atk.behindPos);
-            tg.rotation.z = -0.2;
+            _lookAt.copy(jet.position);
+            tg.lookAt(_lookAt);
+            tg.rotateZ(-0.18 * atk.side);
             if (a > 0.6) { atk.phase = "return"; atk.t0 = t; atk.startPos = tg.position.clone(); }
           } else if (atk.phase === "return") {
             const k = Math.min(1, a / atk.returnDur);

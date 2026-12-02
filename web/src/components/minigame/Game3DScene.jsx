@@ -555,11 +555,12 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
           child.castShadow = true;
           child.receiveShadow = true;
         });
-        enemyModelSlots.forEach(({ group, chassis }) => {
+        enemyModelSlots.forEach((slot) => {
           const clone = source.clone(true);
-          group.remove(chassis);
-          disposeTree(chassis);
-          group.add(clone);
+          slot.group.remove(slot.chassis);
+          disposeTree(slot.chassis);
+          slot.group.add(clone);
+          slot.model = clone;   // kept for the live orientation tuner
         });
       },
       undefined,
@@ -1292,6 +1293,31 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
         if (debugErrors.length > 3) debugErrors.shift();
       });
     }
+    // Live orientation tuner (debug only): 1/2 yaw, 3/4 pitch, 5/6 roll.
+    // Press keys until the enemy aircraft looks right, then read the numbers off
+    // the overlay — those become the shipped defaults.
+    let debugRot = null;
+    if (debugOn) {
+      const rot = { x: ENEMY_ROT.x, y: ENEMY_ROT.y, z: ENEMY_ROT.z };
+      debugRot = rot;
+      const applyRot = () => {
+        enemyModelSlots.forEach((slot) => {
+          if (slot.model) slot.model.rotation.set(rot.x, rot.y, rot.z);
+        });
+      };
+      const onKey = (e) => {
+        const step = Math.PI / 12; // 15 degrees
+        if (e.key === "1") rot.y -= step;
+        else if (e.key === "2") rot.y += step;
+        else if (e.key === "3") rot.x -= step;
+        else if (e.key === "4") rot.x += step;
+        else if (e.key === "5") rot.z -= step;
+        else if (e.key === "6") rot.z += step;
+        else return;
+        applyRot();
+      };
+      window.addEventListener("keydown", onKey);
+    }
     let dbgFrames = 0;
     let dbgTime = 0;
     let dbgFps = 0;
@@ -1723,6 +1749,9 @@ const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", ENEMY_YAW), z: _deg("ez", 0)
             `nearest    ${closestName} @ ${closest.toFixed(1)}u`,
             `manoeuvre  ${attacker ? attacker.maneuver + " / " + attacker.phase : "-"}`,
             `lane       ${jetPosX.toFixed(2)} (vel ${jetVelX.toFixed(1)})`,
+            debugRot
+              ? `enemyrot   x=${Math.round(THREE.MathUtils.radToDeg(debugRot.x))} y=${Math.round(THREE.MathUtils.radToDeg(debugRot.y))} z=${Math.round(THREE.MathUtils.radToDeg(debugRot.z))}  (1/2 yaw 3/4 pitch 5/6 roll)`
+              : "",
             debugErrors.length ? `errors     ${debugErrors.join(" | ")}` : "errors     none",
           ].join("\n");
         }

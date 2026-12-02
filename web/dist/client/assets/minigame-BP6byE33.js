@@ -1,1 +1,0 @@
-import{h as e}from"./index-Ba0dyRBo.js";var t=e;export{t as errorComponent};

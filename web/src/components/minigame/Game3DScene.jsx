@@ -15,6 +15,9 @@ const TARGET_Z = -13;
 // If a replacement model faces the other way, flip the sign here only.
 const MODEL_YAW = { player: Math.PI / 2, enemy: Math.PI / 2 };
 
+// Lateral dodge feel: lower accel = softer start, higher maxSpeed = stronger dodge.
+const LANE = { maxSpeed: 16, accel: 70 };
+
 const TARGET_X = [-5.2, -1.75, 1.75, 5.2];
 const TARGET_Y = [1.45, 1.75, 1.75, 1.45];
 
@@ -493,7 +496,8 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     const jetState = { roll: 0, pitch: -0.08, yaw: 0 };
     let recoil = 0;
     let missileIndex = 0;
-    let jetPosX = 0; // smoothed lateral position — removes twitch from mountain avoidance
+    let jetPosX = 0;  // current lateral position
+    let jetVelX = 0;  // lateral velocity, integrated with a capped acceleration
 
     // Enemy Su-30 targets (procedural now, replaced by models/enemy.glb when present)
     const targets = [];
@@ -1201,17 +1205,19 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
       // Recoil pushes the jet back, then settles
       recoil *= Math.pow(0.02, dt);
 
-      // Dodge at a bounded lateral speed instead of a slow exponential chase, so
-      // the jet cannot reach the mountain before the movement completes.
+      // Lateral dodge with capped acceleration: the jet eases into and out of the
+      // turn (no snapping), yet the top speed is high enough to clear the rock.
       const safeX = computeAvoid(0, 0.35, jet.position.z);
       const laneX = safeX !== 0 ? THREE.MathUtils.clamp(safeX, -8, 8) : 0;
-      const maxStep = 20 * dt;
-      const delta = laneX - jetPosX;
-      jetPosX += Math.abs(delta) <= maxStep ? delta : Math.sign(delta) * maxStep;
+      const desiredVel = THREE.MathUtils.clamp((laneX - jetPosX) * 7, -LANE.maxSpeed, LANE.maxSpeed);
+      const accelStep = LANE.accel * dt;
+      jetVelX += THREE.MathUtils.clamp(desiredVel - jetVelX, -accelStep, accelStep);
+      jetPosX = THREE.MathUtils.clamp(jetPosX + jetVelX * dt, -8.5, 8.5);
+      if (Math.abs(laneX - jetPosX) < 0.02 && Math.abs(jetVelX) < 0.05) jetVelX = 0;
       jet.position.x = jetPosX;
       jet.position.y = 0.35 + Math.sin(t * 1.5) * 0.05;
       jet.position.z = 1.4 + recoil;
-      jet.rotation.z = jetState.roll + Math.sin(t * 0.8) * 0.03 + jetPosX * 0.1;
+      jet.rotation.z = jetState.roll + Math.sin(t * 0.8) * 0.03 + jetPosX * 0.06 + jetVelX * 0.02;
       jet.rotation.x = jetState.pitch + Math.sin(t * 1.2) * 0.015;
       jet.rotation.y = jetState.yaw;
       (jet.userData.glows || []).forEach((gl) => gl.scale.setScalar(1 + Math.sin(t * 18) * 0.2));

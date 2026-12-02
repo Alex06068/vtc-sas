@@ -1,4 +1,7 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+// Empty base = same origin. The FastAPI backend serves both the API and this
+// GUI, so relative URLs work locally, in Codespaces and behind any proxy.
+// Set VITE_API_BASE_URL only if the API lives on a different host.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 const TOKEN_KEY = "vtc_sas_token";
 const USER_KEY = "vtc_sas_user";
 

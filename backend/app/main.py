@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from .routers import auth, tasks, chat, attendance, courses, calendar, v1
@@ -8,18 +8,23 @@ from .db_setup import init_database
 from . import models  # noqa: F401
 import os
 
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+BACKEND_DIR = os.path.abspath(os.path.join(APP_DIR, ".."))
+# The React GUI is built into web/dist/client and served from this same port,
+# so the whole app runs on http://127.0.0.1:8000 (one service, one URL).
+WEB_DIR = os.path.abspath(os.path.join(BACKEND_DIR, "..", "web", "dist", "client"))
+INDEX_HTML = os.path.join(WEB_DIR, "index.html")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Runs once at startup, before the server accepts requests.
     init_database()
-    if not os.path.isdir(FRONTEND_DIR):
-        print(f"Warning: frontend directory not found at {FRONTEND_DIR}")
+    if not os.path.isfile(INDEX_HTML):
+        print("WARNING: GUI build not found - run `npm run build` inside web/")
     yield
-    # Cleanup (if any) goes here when the server stops.
 
 
-app = FastAPI(title="VTC-SAS API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="VTC-SAS", version="0.3.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,77 +42,35 @@ app.include_router(courses.router, prefix="/api/courses", tags=["courses"])
 app.include_router(calendar.router, prefix="/api/calendar", tags=["calendar"])
 app.include_router(v1.router)
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-BACKEND_DIR = os.path.abspath(os.path.join(APP_DIR, ".."))
-FRONTEND_DIR = os.path.abspath(os.path.join(BACKEND_DIR, "..", "frontend"))
-LEGACY_STATIC = os.path.join(BACKEND_DIR, "static")
+# Hashed JS/CSS bundles, the 3D models and the hero image.
+for folder, mount in (("assets", "/assets"), ("models", "/models")):
+    path = os.path.join(WEB_DIR, folder)
+    if os.path.isdir(path):
+        app.mount(mount, StaticFiles(directory=path), name=folder)
 
 
-def serve_page(directory: str, filename: str):
-    directory = os.path.abspath(directory)
-    path = os.path.abspath(os.path.join(directory, filename))
-    if path != directory and not path.startswith(directory + os.sep):
-        return {"detail": "Page not found"}
+@app.get("/hero.png", include_in_schema=False)
+def hero_image():
+    path = os.path.join(WEB_DIR, "hero.png")
     if os.path.isfile(path):
         return FileResponse(path)
-    return {"detail": "Page not found"}
+    return JSONResponse({"detail": "Not found"}, status_code=404)
 
 
-def serve_frontend(filename: str):
-    return serve_page(FRONTEND_DIR, filename)
+@app.get("/{full_path:path}", include_in_schema=False)
+def spa_fallback(full_path: str):
+    """Every non-API path renders the single-page app.
 
-
-@app.get("/")
-def root():
-    return serve_frontend("index.html")
-
-
-@app.get("/index.html")
-def index_page():
-    return serve_frontend("index.html")
-
-
-@app.get("/login.html")
-def login_page():
-    return serve_frontend("login.html")
-
-
-@app.get("/course.html")
-def course_page():
-    return serve_frontend("course.html")
-
-
-@app.get("/assignments.html")
-def assignments_page():
-    return serve_frontend("assignments.html")
-
-
-@app.get("/attendance.html")
-def attendance_page():
-    return serve_frontend("attendance.html")
-
-
-@app.get("/calendar.html")
-def calendar_page():
-    return serve_frontend("calendar.html")
-
-
-@app.get("/chat.html")
-def chat_page():
-    frontend_chat = os.path.join(FRONTEND_DIR, "chat.html")
-    if os.path.isfile(frontend_chat):
-        return serve_frontend("chat.html")
-    return serve_page(LEGACY_STATIC, "chat.html")
-
-
-@app.get("/courses.html")
-def courses_legacy():
-    return RedirectResponse(url="/index.html", status_code=307)
-
-
-css_dir = os.path.join(FRONTEND_DIR, "css")
-js_dir = os.path.join(FRONTEND_DIR, "js")
-if os.path.isdir(css_dir):
-    app.mount("/css", StaticFiles(directory=css_dir), name="css")
-if os.path.isdir(js_dir):
-    app.mount("/js", StaticFiles(directory=js_dir), name="js")
+    The React router owns /login, /student/*, /teacher/*, /minigame; FastAPI only
+    has to hand back index.html and let the client take over. Real API routes are
+    matched before this fallback, so /api/* and /docs keep working.
+    """
+    if os.path.isfile(INDEX_HTML):
+        return FileResponse(INDEX_HTML)
+    return JSONResponse(
+        {
+            "detail": "GUI not built yet.",
+            "fix": "cd web && npm install && npm run build, then restart the backend.",
+        },
+        status_code=503,
+    )

@@ -21,7 +21,10 @@ export default defineConfig({
   },
   plugins: [
     cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: false }),
-    tanstackStart({ srcDirectory: "src" }),
+    // SPA mode: the build produces a static dist/client with index.html, so the
+    // FastAPI backend can host the whole GUI on one port (no Node server needed
+    // in Codespaces / on the demo machine). Server functions are no longer used.
+    tanstackStart({ srcDirectory: "src", spa: { enabled: true } }),
     react(),
   ],
 });

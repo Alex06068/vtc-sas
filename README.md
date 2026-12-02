@@ -1,4 +1,4 @@
-# VTC 智慧學業排程系統（VTC-SAS） / VTC Smart Academic Scheduler
+﻿# VTC 智慧學業排程系統（VTC-SAS） / VTC Smart Academic Scheduler
 
 一站式學生學業平台，把課程、作業、考勤、AI 學習助理與日曆集中在同一個網站。
 A student academic portal that puts courses, assignments, attendance, an AI study
@@ -61,28 +61,23 @@ vtc-sas/
 
 ## 啟動方法（Windows）
 
-**最簡單：雙擊 `START-ALL.bat`** —— 會自動開啟兩個服務並打開瀏覽器。
+> 改動介面後要重新打包：`cd web` 然後 `npm run build`。打包結果 `web/dist/client` 已包含在 repo，所以第一次啟動不需要 build。
+
+**最簡單：雙擊 `START-ALL.bat`** —— 會自動啟動服務並打開瀏覽器（只需要 8000 一個端口）。
 
 手動啟動：
 
 ```powershell
-# 1. 後端 -> http://127.0.0.1:8000
 cd backend
 python -m venv venv
 venv\Scripts\python.exe -m pip install -r requirements.txt
 venv\Scripts\python.exe seed.py
 venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-
-# 2. React 介面 -> http://localhost:5173
-cd ..\web
-npm install
-npm run dev
 ```
 
 | 服務 | 網址 |
 |---|---|
-| React 介面 | http://localhost:5173 |
-| 舊靜態頁面 | http://127.0.0.1:8000/login.html |
+| 應用程式（介面 + API） | http://127.0.0.1:8000 |
 | API 文件（Swagger） | http://127.0.0.1:8000/docs |
 
 ## 示範帳號
@@ -186,28 +181,23 @@ vtc-sas/
 
 ## Quick start (Windows)
 
-**One click:** double-click `START-ALL.bat`. It starts both servers and opens the browser.
+> After changing the GUI, rebuild it: `cd web` then `npm run build`. The built output (`web/dist/client`) is committed, so the first run needs no build.
+
+**One click:** double-click `START-ALL.bat`. It starts the server and opens the browser (one port, 8000).
 
 **Manual:**
 
 ```powershell
-# 1. Backend -> http://127.0.0.1:8000
 cd backend
 python -m venv venv
 venv\Scripts\python.exe -m pip install -r requirements.txt
 venv\Scripts\python.exe seed.py
 venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-
-# 2. React GUI -> http://localhost:5173
-cd ..\web
-npm install
-npm run dev
 ```
 
 | Service | URL |
 |---|---|
-| React GUI | http://localhost:5173 |
-| Legacy pages | http://127.0.0.1:8000/login.html |
+| App (GUI + API) | http://127.0.0.1:8000 |
 | API docs (Swagger) | http://127.0.0.1:8000/docs |
 
 ## Demo accounts

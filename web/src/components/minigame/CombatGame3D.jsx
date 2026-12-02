@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { QUIZ_QUESTIONS, MAX_HP, QUESTION_TIME } from "./quizData";
 import { generateQuizQuestions } from "@/lib/server-fns";
@@ -90,8 +90,9 @@ export default function CombatGame3D({ fullscreen = false }) {
     setFlash({ kind: correct ? "hit" : "miss", key: Date.now() });
 
     if (pickedIdx === null) {
+      // Time-out: no retaliation. The cobra attack is reserved for a wrong pick,
+      // so the enemy never attacks when the player did nothing.
       sceneRef.current?.shake?.();
-      sceneRef.current?.enemyAttack?.(Math.floor(Math.random() * 4));
     } else {
       sceneRef.current?.fireAt(pickedIdx, correct);
       if (!correct) sceneRef.current?.enemyAttack?.(pickedIdx);

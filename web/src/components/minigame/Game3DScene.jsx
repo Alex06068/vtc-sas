@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+﻿import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -366,6 +366,17 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
     dir.shadow.normalBias = 0.02;
     scene.add(dir);
 
+    // Model-orientation overrides, in degrees: ?px=180&pz=90&ey=90
+    // Lets a mis-oriented model be corrected from the browser, no rebuild.
+    const _qs = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const _deg = (key, fallback) => {
+      const raw = _qs.get(key);
+      if (raw === null || raw === "") return fallback;
+      const value = parseFloat(raw);
+      return Number.isFinite(value) ? (value * Math.PI) / 180 : fallback;
+    };
+    const PLAYER_ROT = { x: _deg("px", 0), y: _deg("py", MODEL_YAW.player), z: _deg("pz", 0) };
+    const ENEMY_ROT = { x: _deg("ex", 0), y: _deg("ey", MODEL_YAW.enemy), z: _deg("ez", 0) };
     // Player aircraft. A procedural F-15EX is built immediately so the scene is
     // never empty; if `web/public/models/jet.glb` exists it replaces it on load.
     const jet = new THREE.Group();
@@ -398,7 +409,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
         const center = scaledBox.getCenter(new THREE.Vector3());
         model.position.sub(center);
         // This model's nose points along +X, so +90° turns it to -Z (away from the camera).
-        model.rotation.y = MODEL_YAW.player;
+        model.rotation.set(PLAYER_ROT.x, PLAYER_ROT.y, PLAYER_ROT.z);
         model.traverse((child) => {
           if (!child.isMesh) return;
           child.castShadow = true;
@@ -537,7 +548,7 @@ const Game3DScene = forwardRef(function Game3DScene(_props, ref) {
         const scaledBox = new THREE.Box3().setFromObject(source);
         const center = scaledBox.getCenter(new THREE.Vector3());
         source.position.sub(center);
-        source.rotation.y = MODEL_YAW.enemy;
+        source.rotation.set(ENEMY_ROT.x, ENEMY_ROT.y, ENEMY_ROT.z);
         source.traverse((child) => {
           if (!child.isMesh) return;
           child.castShadow = true;

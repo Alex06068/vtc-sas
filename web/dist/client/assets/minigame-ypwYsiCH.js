@@ -1,1 +1,0 @@
-import{h as e}from"./index-ChzZNI_y.js";var t=e;export{t as errorComponent};

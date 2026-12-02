@@ -116,7 +116,7 @@ AI 助理需要把 `backend/.env.example` 複製成 `backend/.env` 並填上 `DE
 
 | 成員 | 負責範圍 |
 |---|---|
-| Ting Ka Chun | 雲端架構、AI 解析、排程演算法 |
+| 丁家俊（Ting Ka Chun） | 雲端架構、AI 解析、排程演算法 |
 | 蔡繼晟（Tsoi Kai Shing） | 前端介面、Android 打包、Chrome 擴充功能 |
 | 殷杰輝（Yan Kit Fai） | 報告、測試、文件、後端支援 |
 

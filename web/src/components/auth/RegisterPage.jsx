@@ -11,17 +11,17 @@ const ROLES = [
 	{
 		key: "student",
 		label: "Student",
-		desc: "View courses, assignments and attendance",
+		desc: "Use your @stu.example.com email",
 		icon: User2,
-		placeholder: "you@stu.vtc.edu.hk",
+		placeholder: "you@stu.example.com",
 		home: "/student/dashboard",
 	},
 	{
 		key: "teacher",
 		label: "Teacher",
-		desc: "Manage courses, post assignments and take attendance",
+		desc: "Use your @vtc.example.com email",
 		icon: GraduationCap,
-		placeholder: "you@vtc.edu.hk",
+		placeholder: "you@vtc.example.com",
 		home: "/teacher",
 	},
 ];

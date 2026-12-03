@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import User
-from .auth import hash_password, require_teacher
+from .auth import hash_password, require_role_email_domain, require_teacher
 
 router = APIRouter()
 
@@ -52,6 +52,12 @@ def invite_user(
     email = (body.email or "").strip().lower()
     if "@" not in email:
         raise HTTPException(status_code=422, detail="A valid email is required")
+    role = (body.role or "student").strip().lower()
+    if role == "admin":
+        role = "teacher"
+    if role not in ("student", "teacher"):
+        raise HTTPException(status_code=400, detail="Role must be student or teacher.")
+    require_role_email_domain(email, role)
     if db.query(User).filter(func.lower(User.email) == email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
 
@@ -59,12 +65,11 @@ def invite_user(
     if db.query(User).filter(User.username == username).first():
         raise HTTPException(status_code=400, detail="Username already taken")
 
-    is_teacher = body.role in ("teacher", "admin")
     created = User(
         username=username,
         email=email,
         hashed_password=hash_password(body.password or "vtc12345"),
-        role="teacher" if is_teacher else "student",
+        role=role,
     )
     db.add(created)
     db.commit()
@@ -81,6 +86,7 @@ def promote_user(
     target = db.query(User).filter(User.id == body.user_id).first()
     if not target:
         raise HTTPException(status_code=404, detail="User not found")
+    require_role_email_domain(target.email, "teacher")
     target.role = "teacher"
     db.commit()
     db.refresh(target)

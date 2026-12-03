@@ -112,8 +112,8 @@ SELECT id, username, email, role FROM users;
 
 | 身份 | 電郵 | 密碼 |
 |---|---|---|
-| 學生 | `student1@stu.example.com` | `student1` |
-| 老師 | `teacher1@vtc.example.com` | `teacher1` |
+| 學生 | `student1@example.com` | `student1` |
+| 老師 | `teacher1@example.com` | `teacher1` |
 
 AI 助理需要把 `backend/.env.example` 複製成 `backend/.env` 並填上 `DEEPSEEK_API_KEY`；
 沒有填也能執行，只有聊天介面會回傳 503。
@@ -266,8 +266,8 @@ SELECT id, username, email, role FROM users;
 
 | Role | Email | Password |
 |---|---|---|
-| Student | `student1@stu.example.com` | `student1` |
-| Teacher | `teacher1@vtc.example.com` | `teacher1` |
+| Student | `student1@example.com` | `student1` |
+| Teacher | `teacher1@example.com` | `teacher1` |
 
 The chatbot needs `DEEPSEEK_API_KEY` in `backend/.env` (copy `backend/.env.example`).
 Without it the API still runs; only `POST /api/chat/` returns 503.

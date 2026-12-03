@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from passlib.context import CryptContext
 from jose import jwt, JWTError
 from datetime import datetime, timedelta
+from typing import Optional
 import traceback
 from ..database import get_db
 from ..models import User
@@ -22,6 +23,16 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain[:72], hashed)
+
+def require_role_email_domain(email: Optional[str], role: str) -> None:
+    allowed_domains = {"student": "stu.example.com", "teacher": "vtc.example.com"}
+    domain = allowed_domains.get(role)
+    local_part, separator, email_domain = (email or "").rpartition("@")
+    if domain and (not local_part or not separator or email.count("@") != 1 or email_domain != domain):
+        raise HTTPException(
+            status_code=400,
+            detail=f"{role.capitalize()} accounts require an email ending in @{domain}.",
+        )
 
 def create_access_token(data: dict):
     to_encode = data.copy()
@@ -62,9 +73,13 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
     try:
         username = user.username.strip().lower()
         email = user.email.strip().lower()
+        role = (user.role or "student").strip().lower()
+        if role not in ("student", "teacher"):
+            raise HTTPException(status_code=400, detail="Role must be student or teacher.")
+        require_role_email_domain(email, role)
         existing_email = db.query(User).filter(func.lower(User.email) == email).first()
         if existing_email:
-            if user.role == "teacher" and existing_email.role != "teacher":
+            if role == "teacher" and existing_email.role != "teacher":
                 if not verify_password(user.password, existing_email.hashed_password):
                     raise HTTPException(
                         status_code=400,
@@ -88,7 +103,7 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
             username=username,
             email=email,
             hashed_password=hashed,
-            role=user.role or "student"
+            role=role
         )
         db.add(db_user)
         db.commit()

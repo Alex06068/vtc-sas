@@ -14,6 +14,8 @@ BACKEND_DIR = os.path.abspath(os.path.join(APP_DIR, ".."))
 # so the whole app runs on http://127.0.0.1:8000 (one service, one URL).
 WEB_DIR = os.path.abspath(os.path.join(BACKEND_DIR, "..", "web", "dist", "client"))
 INDEX_HTML = os.path.join(WEB_DIR, "index.html")
+if not os.path.isfile(INDEX_HTML):
+    INDEX_HTML = os.path.join(WEB_DIR, "_shell.html")
 
 
 @asynccontextmanager

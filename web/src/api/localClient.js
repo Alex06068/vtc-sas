@@ -275,7 +275,7 @@ export const localApi = {
     setToken,
 
     async login({ email, password, role = "student" }) {
-      const username = email.includes("@") ? email.split("@")[0] : email;
+      const username = email.trim().toLowerCase();
       const result = await request("/api/auth/login", {
         method: "POST",
         form: true,
@@ -300,13 +300,14 @@ export const localApi = {
     },
 
     async register({ email, password, role = "student", full_name, student_id, class_name }) {
-      const username = email.includes("@") ? email.split("@")[0] : email;
+      const normalizedEmail = email.trim().toLowerCase();
+      const username = normalizedEmail;
       const isStaff = roleToServer(role) === "teacher";
       return request("/api/auth/register", {
         method: "POST",
         body: {
           username,
-          email,
+          email: normalizedEmail,
           password,
           role: isStaff ? "teacher" : "student",
           full_name: full_name || username,

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
 from jose import jwt, JWTError
@@ -59,14 +60,33 @@ def get_me(current_user: User = Depends(get_current_user)):
 @router.post("/register", response_model=Token)
 def register(user: UserCreate, db: Session = Depends(get_db)):
     try:
-        existing = db.query(User).filter(User.username == user.username).first()
-        if existing:
+        username = user.username.strip().lower()
+        email = user.email.strip().lower()
+        existing_email = db.query(User).filter(func.lower(User.email) == email).first()
+        if existing_email:
+            if user.role == "teacher" and existing_email.role != "teacher":
+                if not verify_password(user.password, existing_email.hashed_password):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Email already registered. Enter the password for your existing account.",
+                    )
+                existing_email.role = "teacher"
+                db.commit()
+                db.refresh(existing_email)
+                token = create_access_token({"sub": existing_email.username})
+                return {"access_token": token, "token_type": "bearer"}
+            raise HTTPException(
+                status_code=400,
+                detail="Email already registered. Sign in with your existing account.",
+            )
+        existing_username = db.query(User).filter(User.username == username).first()
+        if existing_username:
             raise HTTPException(status_code=400, detail="Username already registered")
         
         hashed = hash_password(user.password)
         db_user = User(
-            username=user.username,
-            email=user.email,
+            username=username,
+            email=email,
             hashed_password=hashed,
             role=user.role or "student"
         )
@@ -84,7 +104,10 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=Token)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.username == form_data.username).first()
+    identifier = form_data.username.strip()
+    user = db.query(User).filter(User.username == identifier).first()
+    if user is None:
+        user = db.query(User).filter(func.lower(User.email) == identifier.lower()).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Incorrect username or password")
     

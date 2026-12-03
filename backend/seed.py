@@ -71,6 +71,10 @@ def _hash(password: str) -> str:
 def get_or_create_user(db, username: str, email: str, password: str, role: str) -> User:
     user = db.query(User).filter(User.username == username).first()
     if user:
+        if user.email != email:
+            user.email = email
+            db.commit()
+            db.refresh(user)
         return user
     user = User(
         username=username,
@@ -219,8 +223,8 @@ def seed() -> None:
     db = SessionLocal()
     try:
         print("Seeding demo data…")
-        teacher = get_or_create_user(db, "teacher1", "teacher1@example.com", "teacher1", "teacher")
-        student = get_or_create_user(db, "student1", "student1@example.com", "student1", "student")
+        teacher = get_or_create_user(db, "teacher1", "teacher1@vtc.example.com", "teacher1", "teacher")
+        student = get_or_create_user(db, "student1", "student1@stu.example.com", "student1", "student")
 
         cloud = get_or_create_course(
             db, "IT114115", "Cloud Computing",

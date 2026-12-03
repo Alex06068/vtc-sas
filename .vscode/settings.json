@@ -1,3 +1,10 @@
 {
-    "python.terminal.useEnvFile": true
+    "python.terminal.useEnvFile": true,
+    "remote.autoForwardPorts": true,
+    "remote.portsAttributes": {
+        "8000": {
+            "label": "VTC-SAS",
+            "onAutoForward": "openBrowser"
+        }
+    }
 }

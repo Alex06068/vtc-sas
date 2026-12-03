@@ -80,12 +80,40 @@ venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 | 應用程式（介面 + API） | http://127.0.0.1:8000 |
 | API 文件（Swagger） | http://127.0.0.1:8000/docs |
 
+### Linux / Codespaces
+
+```bash
+cd backend
+source venv/bin/activate
+python run.py
+```
+
+In Codespaces, port 8000 is forwarded and opened automatically by the workspace settings.
+
+### 查看資料庫（SQLite）
+
+在終端機執行以下指令，從後端資料夾開啟資料庫：
+
+```bash
+cd /workspaces/vtc-sas/backend
+sqlite3 vtcsas.db
+```
+
+進入 `sqlite>` 提示符後，可查看資料表及用戶：
+
+```sql
+.tables
+.schema users
+SELECT id, username, email, role FROM users;
+.quit
+```
+
 ## 示範帳號
 
 | 身份 | 電郵 | 密碼 |
 |---|---|---|
-| 學生 | `student1@example.com` | `student1` |
-| 老師 | `teacher1@example.com` | `teacher1` |
+| 學生 | `student1@stu.example.com` | `student1` |
+| 老師 | `teacher1@vtc.example.com` | `teacher1` |
 
 AI 助理需要把 `backend/.env.example` 複製成 `backend/.env` 並填上 `DEEPSEEK_API_KEY`；
 沒有填也能執行，只有聊天介面會回傳 503。
@@ -206,12 +234,40 @@ venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 | App (GUI + API) | http://127.0.0.1:8000 |
 | API docs (Swagger) | http://127.0.0.1:8000/docs |
 
+### Linux / Codespaces
+
+```bash
+cd backend
+source venv/bin/activate
+python run.py
+```
+
+In Codespaces, port 8000 is forwarded and opened automatically by the workspace settings.
+
+### Inspect the database (SQLite)
+
+Run these commands in a terminal to open the database from the backend directory:
+
+```bash
+cd /workspaces/vtc-sas/backend
+sqlite3 vtcsas.db
+```
+
+At the `sqlite>` prompt, list the tables and inspect users:
+
+```sql
+.tables
+.schema users
+SELECT id, username, email, role FROM users;
+.quit
+```
+
 ## Demo accounts
 
 | Role | Email | Password |
 |---|---|---|
-| Student | `student1@example.com` | `student1` |
-| Teacher | `teacher1@example.com` | `teacher1` |
+| Student | `student1@stu.example.com` | `student1` |
+| Teacher | `teacher1@vtc.example.com` | `teacher1` |
 
 The chatbot needs `DEEPSEEK_API_KEY` in `backend/.env` (copy `backend/.env.example`).
 Without it the API still runs; only `POST /api/chat/` returns 503.

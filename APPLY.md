@@ -9,7 +9,7 @@ It sits on top of the earlier demo-database / calendar / chatbot / school-IP
 attendance work and the simplified Moodle UI already on `main`. The
 `feat/json-extract-deepseek-security` branch adds a unified extraction JSON
 schema, optional DeepSeek enhancement, auto-publish rules, and login security
-hardening. This branch has a **local commit only**. It was **not pushed**.
+hardening. P0 is on the remote branch. P1 (attendance slice + teacher-only files) is a **local commit only** and was **not pushed** until you approve.
 
 ## What is new
 
@@ -234,13 +234,23 @@ deploy (`APP_ENV=production` requires it). Do not commit `.env`. Without
 the DeepSeek key, the API starts normally, file heuristics still work,
 and `POST /api/chat/` returns HTTP 503 until the key is set.
 
-## School IP attendance
+## School IP attendance (P1)
 
 The seed inserts `172.30.82.0/23` labelled as an **unverified example**
-(school LAN). That
-**turns enforcement on**: a student check-in from any other IP returns
-HTTP 403 (`Attendance can only be marked from a school computer.`).
-Teachers are not gated.
+(school LAN). That **turns enforcement on**: a student check-in from any
+other IP returns HTTP 403 with detail **请用学校电脑** (never “请连 Wi-Fi”).
+Teachers are not gated. Check-in uses **Asia/Hong_Kong** calendar days.
+Students must pick a course they are enrolled in. The attendance page shows
+the client IP the server received, a demo banner, and (for teachers) a school
+network management panel (view / add / enable-disable).
+
+## Teacher-only files (P1)
+
+Teachers can mark a week file **teacher only**. Students never see the file
+row, filename, or download link (list omits it; download returns 404).
+Confirmed dates published as Tasks can still appear on the student calendar /
+assignments; pending extractions stay teacher-side. Extraction payloads for
+students scrub teacher-only source filenames.
 
 To try student check-in off the school LAN, sign in as `teacher1` and
 disable that row:

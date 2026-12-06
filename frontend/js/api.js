@@ -305,6 +305,35 @@
     return request('/api/attendance/my');
   }
 
+
+  /** Client IP as seen by the server (attendance gating). */
+  function getClientIp() {
+    return request('/api/attendance/client-ip');
+  }
+
+  function getSchoolNetworks() {
+    return request('/api/attendance/school-networks');
+  }
+
+  function addSchoolNetwork(payload) {
+    return request('/api/attendance/school-networks', { method: 'POST', body: payload });
+  }
+
+  function updateSchoolNetwork(networkId, payload) {
+    return request('/api/attendance/school-networks/' + encodeURIComponent(networkId), {
+      method: 'PATCH',
+      body: payload
+    });
+  }
+
+  /** Mark a week file teacher-only (students never see the filename). */
+  function updateWeekFile(courseId, fileId, payload) {
+    return request('/api/courses/' + encodeURIComponent(courseId) + '/files/' + encodeURIComponent(fileId), {
+      method: 'PATCH',
+      body: payload
+    });
+  }
+
   /** Check in: POST /api/attendance/checkin { status, course_id? } */
   function checkin(status, courseId) {
     const body = { status: status || 'present' };
@@ -376,6 +405,11 @@
     downloadWeekFile: downloadWeekFile,
     getTasks: getTasks,
     getAttendance: getAttendance,
+    getClientIp: getClientIp,
+    getSchoolNetworks: getSchoolNetworks,
+    addSchoolNetwork: addSchoolNetwork,
+    updateSchoolNetwork: updateSchoolNetwork,
+    updateWeekFile: updateWeekFile,
     checkin: checkin,
     chat: chat,
     getChatHistory: getChatHistory,

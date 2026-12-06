@@ -11,6 +11,13 @@
   <style>
     .checkin-feedback { margin: 10px 0 0; font-size: 0.95rem; }
     .checkin-feedback.is-error { color: #b3261e; font-weight: 500; }
+    .client-ip-line { margin: 8px 0 0; font-size: 0.9rem; color: #5f6368; }
+    .network-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+    .network-row code { font-size: 0.9em; }
+    .network-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: end; }
+    .network-form .field { margin: 0; min-width: 140px; }
+    .network-form label { display: block; font-size: 0.8rem; color: #5f6368; margin-bottom: 4px; }
+    .network-form input { width: 100%; }
   </style>
 </head>
 <body>
@@ -44,26 +51,33 @@
 
     <main class="page">
       <div class="container">
+        <div id="demo-banner" class="demo-banner" role="note">
+          演示模式：签到网段示例 <code>172.30.82.0/23</code> 尚未核实。学生请用学校电脑签到（不要用个人热点代替校园电脑）。
+        </div>
+
         <div class="page-head">
           <div>
             <h1>Attendance</h1>
-            <p class="page-sub">Check in once per class day. Checking in again on the same day updates the existing record instead of creating a duplicate.</p>
+            <p class="page-sub">Check in once per class day (Asia/Hong_Kong). Checking in again on the same day updates the existing record instead of creating a duplicate.</p>
           </div>
         </div>
 
         <div class="attendance-top">
           <div class="panel">
             <h2>Today's check-in</h2>
-            <p class="panel-sub">Today is <span id="today-date" class="today-date"></span></p>
+            <p class="panel-sub">Today is <span id="today-date" class="today-date"></span> <span class="cell-muted">(Hong Kong)</span></p>
             <div class="checkin-row">
               <span id="today-status" class="badge badge-muted">Not checked in</span>
               <select id="checkin-course" aria-label="Course for today's check-in">
-                <option value="">No specific course</option>
+                <option value="">Select enrolled course</option>
               </select>
               <button class="btn btn-primary" id="checkin-btn" type="button">Check in (present)</button>
             </div>
             <p id="checkin-feedback" class="checkin-feedback" role="alert" hidden></p>
-            <p class="checkin-note">Checking in records today as <strong>present</strong>. When school computer IPs are configured, students can only check in from those addresses.</p>
+            <p class="client-ip-line">Your IP as seen by the server: <strong id="client-ip">…</strong>
+              <span id="enforcement-flag" class="cell-muted"></span>
+            </p>
+            <p class="checkin-note">Students must pick a course they are enrolled in. When school computer IPs are configured, check-in from other addresses is refused with 「请用学校电脑」.</p>
           </div>
           <div class="panel">
             <h2>Overview</h2>
@@ -74,6 +88,24 @@
               <span class="chip"><span class="dot brand" aria-hidden="true"></span>Total <b id="stat-total">0</b></span>
             </div>
           </div>
+        </div>
+
+        <div class="panel" id="network-panel" hidden>
+          <h2>School networks (teacher)</h2>
+          <p class="panel-sub">Enabled CIDR rows turn on the IP gate for student self check-in. The seeded <code>172.30.82.0/23</code> is an unverified example — confirm the real campus range before relying on it.</p>
+          <div id="network-list"></div>
+          <form class="network-form" id="network-add-form">
+            <div class="field">
+              <label for="network-cidr">CIDR or IP</label>
+              <input id="network-cidr" name="cidr" placeholder="10.1.2.0/24" required>
+            </div>
+            <div class="field">
+              <label for="network-label">Label</label>
+              <input id="network-label" name="label" placeholder="optional">
+            </div>
+            <button class="btn btn-primary" type="submit">Add network</button>
+          </form>
+          <p id="network-feedback" class="checkin-feedback" role="alert" hidden></p>
         </div>
 
         <div class="table-card">

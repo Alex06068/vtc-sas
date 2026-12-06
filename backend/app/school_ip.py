@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from .database import settings
 from .models import SchoolNetwork
 
-CHECKIN_DENIED_DETAIL = "Attendance can only be marked from a school computer."
+CHECKIN_DENIED_DETAIL = "请用学校电脑"
 
 
 def parse_cidr(value: str) -> Optional[ipaddress._BaseNetwork]:
@@ -178,8 +178,8 @@ def require_school_ip_for_student(request: Request, db: Session, user) -> Option
     """Record and, for students, optionally enforce the school-IP rule.
 
     Teachers are never blocked (they may administer attendance from anywhere).
-    Students are blocked with HTTP 403 only when at least one school network is
-    configured and the request IP is not in that list.
+    Students are blocked with HTTP 403 (detail: 请用学校电脑) only when at least
+    one school network is configured and the request IP is not in that list.
     """
     client_ip = get_client_ip(request)
     if getattr(user, "role", None) != "teacher":

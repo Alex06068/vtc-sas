@@ -8,7 +8,7 @@ from ..database import get_db, settings
 from ..models import Task, User, Course, Enrollment, ChatMessage, FileExtraction
 from ..extract_schema import confirmed_items_brief
 from .auth import get_current_user
-from .attendance import record_checkin
+from .attendance import record_checkin, require_enrolled_student
 from ..school_ip import require_school_ip_for_student
 import json
 
@@ -235,12 +235,14 @@ def execute_tool(name: str, args: dict, user: User, db: Session, request: Reques
         course_id = None
         if args.get("course_code"):
             course = db.query(Course).filter(Course.code == args["course_code"]).first()
-            if course:
-                course_id = course.id
+            if not course:
+                return "Course not found"
+            course_id = course.id
         try:
+            course_id = require_enrolled_student(db, user, course_id)
             client_ip = require_school_ip_for_student(request, db, user)
         except HTTPException as exc:
-            detail = exc.detail if isinstance(exc.detail, str) else "Attendance can only be marked from a school computer."
+            detail = exc.detail if isinstance(exc.detail, str) else "请用学校电脑"
             return detail
         result = record_checkin(db, user, status, client_ip, course_id=course_id)
         return result["message"]

@@ -354,15 +354,26 @@
           const deleteBtn = teacherUI()
             ? '<button type="button" class="text-action danger" data-delete-file="' + UI.escapeHtml(String(file.id)) + '">Remove</button>'
             : '';
+          const teacherOnlyBtn = teacherUI()
+            ? ('<button type="button" class="text-action" data-teacher-only="' + UI.escapeHtml(String(file.id)) + '" data-teacher-only-on="' +
+              (file.teacher_only ? '1' : '0') + '">' +
+              (file.teacher_only ? 'Make visible to students' : 'Teacher only') +
+              '</button>')
+            : '';
+          const teacherOnlyBadge = file.teacher_only
+            ? '<span class="badge badge-warning">teacher only</span>'
+            : '';
           return (
-            '<li class="week-file">' +
+            '<li class="week-file' + (file.teacher_only ? ' is-teacher-only' : '') + '">' +
               '<button type="button" class="file-open text-action" data-open-file="' + UI.escapeHtml(String(file.id)) + '" data-file-name="' + UI.escapeHtml(file.original_name || 'file') + '">' +
                 UI.escapeHtml(file.original_name || 'file') +
               '</button>' +
               '<span class="badge ' + (file.classified_type === 'exam_schedule' ? 'badge-danger' : file.classified_type === 'assignment_brief' ? 'badge-warning' : 'badge-muted') + '">' +
                 UI.escapeHtml(typeLabel(file.classified_type)) +
               '</span>' +
+              teacherOnlyBadge +
               dates +
+              teacherOnlyBtn +
               deleteBtn +
             '</li>'
           );
@@ -781,6 +792,20 @@
           .catch(function (err) {
             if (err && err.status === 401) return;
             UI.toast((err && err.message) || 'Could not open that file.', 'error');
+          });
+        return;
+      }
+      const teacherOnlyBtn = event.target.closest('[data-teacher-only]');
+      if (teacherOnlyBtn) {
+        const on = teacherOnlyBtn.getAttribute('data-teacher-only-on') === '1';
+        window.Api.updateWeekFile(courseId, teacherOnlyBtn.getAttribute('data-teacher-only'), { teacher_only: !on })
+          .then(function () {
+            UI.toast(on ? 'File is visible to students again.' : 'File marked teacher only — students will not see the filename.');
+            return load();
+          })
+          .catch(function (err) {
+            if (err && err.status === 401) return;
+            UI.toast((err && err.message) || 'Could not update that file.', 'error');
           });
         return;
       }

@@ -131,6 +131,8 @@ class WeekFile(Base):
     extension = Column(String, nullable=False)
     size_bytes = Column(Integer, nullable=True)
     classified_type = Column(String, default="notes")  # notes / assignment_brief / exam_schedule
+    # When True, students must not see the file at all (no filename, no download).
+    teacher_only = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 

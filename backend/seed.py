@@ -279,7 +279,7 @@ def seed() -> None:
         print("Tables now in the database:", ", ".join(sorted(tables)))
         print("Done. Demo logins: teacher1 / teacher1  and  student1 / student1")
         print("Note: school_networks has 172.30.82.0/23 enabled, so student self check-in")
-        print("from a non-school IP will return HTTP 403. Teachers are not gated.")
+        print("from a non-school IP will return HTTP 403 (请用学校电脑). Teachers are not gated.")
         print("To test check-in off the school LAN, disable that row as a teacher")
         print("(PATCH /api/attendance/school-networks/{id} with {\"enabled\": false}).")
     finally:

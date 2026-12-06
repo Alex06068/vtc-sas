@@ -110,6 +110,7 @@ def ensure_new_columns():
     _sqlite_add_column("file_extractions", "conflict_note", "conflict_note TEXT")
     _sqlite_add_column("file_extractions", "alternate_value", "alternate_value VARCHAR")
     _sqlite_add_column("file_extractions", "confidence", "confidence VARCHAR")
+    _sqlite_add_column("week_files", "teacher_only", "teacher_only BOOLEAN DEFAULT 0 NOT NULL")
     _sqlite_allow_null_file_id()
 
 

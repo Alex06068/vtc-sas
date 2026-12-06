@@ -1000,3 +1000,24 @@ label.choice { display: flex; align-items: center; gap: 8px; font-size: 14px; ma
   color: #5f6368;
   font-size: 0.85rem;
 }
+
+
+/* Demo / school-IP attendance banner */
+.demo-banner {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 8px;
+  background: #fff6e8;
+  border: 1px solid #f0d9a8;
+  color: #6a4b00;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.demo-banner code {
+  font-size: 0.9em;
+}
+.week-file.is-teacher-only {
+  background: #fffaf0;
+  border-radius: 6px;
+  padding: 4px 6px;
+}

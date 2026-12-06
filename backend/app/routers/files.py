@@ -3,7 +3,7 @@ import os
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -47,37 +47,47 @@ class ConfirmPayload(BaseModel):
     items: List[ExtractionEdit]
 
 
-def _file_out(row: WeekFile, extractions: list, include_pending: bool) -> dict:
+def _file_out(row: WeekFile, extractions: list, include_pending: bool, *, reveal_name: bool = True) -> dict:
     visible = []
     for item in extractions:
         if item.status == "confirmed" or (include_pending and item.status == "pending"):
-            visible.append(_extraction_out(item, row))
+            visible.append(_extraction_out(item, row, reveal_name=reveal_name))
     return {
         "id": row.id,
         "course_id": row.course_id,
         "module_id": row.module_id,
-        "original_name": row.original_name,
-        "extension": row.extension,
+        "original_name": row.original_name if reveal_name else None,
+        "extension": row.extension if reveal_name else None,
         "size_bytes": row.size_bytes,
         "classified_type": row.classified_type,
         "classified_label": CLASS_LABELS.get(row.classified_type or "", row.classified_type),
+        "teacher_only": bool(getattr(row, "teacher_only", False)),
         "created_at": row.created_at.isoformat() if row.created_at else None,
-        "download_url": f"/api/courses/{row.course_id}/files/{row.id}/download",
+        "download_url": f"/api/courses/{row.course_id}/files/{row.id}/download" if reveal_name else None,
         "extractions": visible,
     }
 
 
-def _extraction_out(item: FileExtraction, week_file: Optional[WeekFile] = None) -> dict:
+def _extraction_out(
+    item: FileExtraction,
+    week_file: Optional[WeekFile] = None,
+    *,
+    reveal_name: bool = True,
+) -> dict:
     conf = None
     if item.confidence not in (None, ""):
         try:
             conf = float(item.confidence)
         except (TypeError, ValueError):
             conf = None
+    teacher_only = bool(week_file and getattr(week_file, "teacher_only", False))
+    # Show filename only for non-teacher-only files, or when the caller may reveal (course teacher).
+    show_file_meta = bool(week_file) and ((not teacher_only) or reveal_name)
+    fname = week_file.original_name if show_file_meta else None
     payload = {
         "schema_version": SCHEMA_VERSION,
         "id": item.id,
-        "file_id": item.file_id,
+        "file_id": item.file_id if show_file_meta else None,
         "module_id": item.module_id,
         "course_id": item.course_id,
         "type": item.kind,
@@ -90,9 +100,9 @@ def _extraction_out(item: FileExtraction, week_file: Optional[WeekFile] = None) 
         "location": item.location or "",
         "snippet": item.snippet or "",
         "status": item.status,
-        "filename": week_file.original_name if week_file else None,
-        "source_file": week_file.original_name if week_file else None,
-        "classified_type": week_file.classified_type if week_file else None,
+        "filename": fname,
+        "source_file": fname,
+        "classified_type": week_file.classified_type if show_file_meta else None,
         "published_task_id": item.published_task_id,
         "source": item.source or ("file" if item.file_id else "section_title"),
         "conflict_type": item.conflict_type or "",
@@ -107,6 +117,16 @@ def _extraction_out(item: FileExtraction, week_file: Optional[WeekFile] = None) 
     }
     return payload
 
+
+
+def _is_course_teacher(user: User, course) -> bool:
+    return user.role == "teacher" and course.teacher_id == user.id
+
+
+def _assert_file_visible(user: User, course, row: WeekFile) -> None:
+    """Students must not learn that a teacher-only file exists (404, not 403)."""
+    if bool(getattr(row, "teacher_only", False)) and not _is_course_teacher(user, course):
+        raise HTTPException(status_code=404, detail="File not found")
 
 def _get_module(db: Session, course_id: int, module_id: int) -> Module:
     module = db.query(Module).filter(Module.id == module_id, Module.course_id == course_id).first()
@@ -198,6 +218,7 @@ async def upload_week_files(
             extension=extension(name),
             size_bytes=len(data),
             classified_type=analysis["classified_type"],
+            teacher_only=False,
         )
         db.add(row)
         db.flush()
@@ -252,19 +273,25 @@ def list_course_files(
     db: Session = Depends(get_db),
 ):
     course = _require_visible_course(db, current_user, course_id)
-    include_pending = current_user.role == "teacher" and course.teacher_id == current_user.id
+    include_pending = _is_course_teacher(current_user, course)
     rows = (
         db.query(WeekFile)
         .filter(WeekFile.course_id == course_id)
         .order_by(WeekFile.created_at.asc(), WeekFile.id.asc())
         .all()
     )
+    # Students never see teacher-only files (no row, no filename).
+    if not include_pending:
+        rows = [row for row in rows if not bool(getattr(row, "teacher_only", False))]
     extra_by_file = {}
     if rows:
         items = db.query(FileExtraction).filter(FileExtraction.file_id.in_([row.id for row in rows])).all()
         for item in items:
             extra_by_file.setdefault(item.file_id, []).append(item)
-    return [_file_out(row, extra_by_file.get(row.id, []), include_pending) for row in rows]
+    return [
+        _file_out(row, extra_by_file.get(row.id, []), include_pending, reveal_name=True)
+        for row in rows
+    ]
 
 
 @router.get("/{course_id}/extractions")
@@ -275,7 +302,7 @@ def list_extractions(
     db: Session = Depends(get_db),
 ):
     course = _require_visible_course(db, current_user, course_id)
-    is_teacher = current_user.role == "teacher" and current_user.id == course.teacher_id
+    is_teacher = _is_course_teacher(current_user, course)
     query = db.query(FileExtraction).filter(FileExtraction.course_id == course_id)
     if not is_teacher:
         query = query.filter(FileExtraction.status == "confirmed")
@@ -283,7 +310,16 @@ def list_extractions(
         query = query.filter(FileExtraction.status == status)
     items = query.order_by(FileExtraction.id.asc()).all()
     files = {row.id: row for row in db.query(WeekFile).filter(WeekFile.course_id == course_id).all()}
-    return [_extraction_out(item, files.get(item.file_id)) for item in items]
+    out = []
+    for item in items:
+        wf = files.get(item.file_id) if item.file_id else None
+        # Confirmed dates from teacher-only files may still appear as published
+        # tasks; students never get the source filename.
+        if wf and getattr(wf, "teacher_only", False) and not is_teacher:
+            out.append(_extraction_out(item, wf, reveal_name=False))
+        else:
+            out.append(_extraction_out(item, wf, reveal_name=True))
+    return out
 
 
 @router.post("/{course_id}/modules/{module_id}/extract-text")
@@ -374,14 +410,41 @@ def download_week_file(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    _require_visible_course(db, current_user, course_id)
+    course = _require_visible_course(db, current_user, course_id)
     row = db.query(WeekFile).filter(WeekFile.id == file_id, WeekFile.course_id == course_id).first()
     if not row:
         raise HTTPException(status_code=404, detail="File not found")
+    _assert_file_visible(current_user, course, row)
     path = absolute_path(row.course_id, row.module_id, row.stored_name)
     if not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="The file is no longer on the server.")
     return FileResponse(path, filename=row.original_name, media_type="application/octet-stream")
+
+
+
+class WeekFileUpdate(BaseModel):
+    teacher_only: bool
+
+
+@router.patch("/{course_id}/files/{file_id}")
+def update_week_file(
+    course_id: int,
+    file_id: int,
+    body: WeekFileUpdate,
+    current_user: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    """Mark or unmark a week file as teacher-only (students never see the filename)."""
+    course = _get_course_or_404(db, course_id)
+    _require_course_teacher(current_user, course)
+    row = db.query(WeekFile).filter(WeekFile.id == file_id, WeekFile.course_id == course_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="File not found")
+    row.teacher_only = bool(body.teacher_only)
+    db.commit()
+    db.refresh(row)
+    items = db.query(FileExtraction).filter(FileExtraction.file_id == row.id).all()
+    return _file_out(row, items, include_pending=True, reveal_name=True)
 
 
 @router.delete("/{course_id}/files/{file_id}")

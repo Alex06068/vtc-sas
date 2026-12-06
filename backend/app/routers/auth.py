@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 from passlib.context import CryptContext
 from jose import jwt, JWTError
 from datetime import datetime, timedelta
+import os
 import traceback
-from ..database import get_db
+from ..database import get_db, settings
 from ..models import User
 from ..schemas import UserCreate, Token
 
@@ -13,8 +14,25 @@ router = APIRouter()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
 
-SECRET_KEY = "your-super-secret-key-change-this-in-production"
+DEMO_JWT_SECRET = "your-super-secret-key-change-this-in-production"
 ALGORITHM = "HS256"
+
+_env_secret = (getattr(settings, "secret_key", None) or os.getenv("SECRET_KEY") or "").strip()
+APP_ENV = (getattr(settings, "app_env", None) or os.getenv("APP_ENV") or "development").strip().lower()
+
+if APP_ENV in {"production", "prod"} and not _env_secret:
+    raise RuntimeError(
+        "SECRET_KEY must be set in the environment when APP_ENV=production. "
+        "Refuse to start with the demo JWT secret."
+    )
+
+if _env_secret:
+    SECRET_KEY = _env_secret
+    USING_DEMO_JWT_SECRET = False
+else:
+    SECRET_KEY = DEMO_JWT_SECRET
+    USING_DEMO_JWT_SECRET = True
+
 
 def hash_password(password: str) -> str:
     return pwd_context.hash(password[:72])
@@ -62,13 +80,14 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
         existing = db.query(User).filter(User.username == user.username).first()
         if existing:
             raise HTTPException(status_code=400, detail="Username already registered")
-        
+
+        # Registration cannot self-assign the teacher role.
         hashed = hash_password(user.password)
         db_user = User(
             username=user.username,
             email=user.email,
             hashed_password=hashed,
-            role=user.role or "student"
+            role="student",
         )
         db.add(db_user)
         db.commit()

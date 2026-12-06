@@ -7,7 +7,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     database_url: str = "sqlite:///./vtcsas.db"
-    secret_key: str = "your-super-secret-key-change-this-in-production"
+    # JWT signing secret. Leave empty in .env.example; set a long random value
+    # for any shared or production-like deploy. An empty value falls back to a
+    # demo default with a startup warning (fail-closed when APP_ENV=production).
+    secret_key: str = ""
+    # development | production — production refuses the demo JWT secret.
+    app_env: str = "development"
+    # Comma-separated browser origins for CORS. Empty = localhost + Codespaces regex.
+    cors_origins: str = ""
     # Comma-separated IPv4/IPv6 addresses or CIDR ranges, e.g. 10.1.2.0/24,10.1.3.40
     # Seeded into school_networks on startup and also used as an override at check-in time.
     school_networks: str = ""

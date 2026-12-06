@@ -16,6 +16,7 @@ from ..extract import (
     is_allowed_filename,
     legacy_format_message,
 )
+from ..extract_schema import SCHEMA_VERSION, auto_publish_eligible
 from ..models import FileExtraction, Module, Task, User, WeekFile
 from ..storage import (
     MAX_FILE_BYTES,
@@ -67,25 +68,44 @@ def _file_out(row: WeekFile, extractions: list, include_pending: bool) -> dict:
 
 
 def _extraction_out(item: FileExtraction, week_file: Optional[WeekFile] = None) -> dict:
-    return {
+    conf = None
+    if item.confidence not in (None, ""):
+        try:
+            conf = float(item.confidence)
+        except (TypeError, ValueError):
+            conf = None
+    payload = {
+        "schema_version": SCHEMA_VERSION,
         "id": item.id,
         "file_id": item.file_id,
         "module_id": item.module_id,
         "course_id": item.course_id,
+        "type": item.kind,
         "kind": item.kind,
+        "name": item.title,
         "title": item.title,
         "due_at": item.due_at.isoformat() if item.due_at else None,
+        "preferred_due_at": item.due_at.isoformat() if item.due_at else None,
+        "venue": item.location or "",
         "location": item.location or "",
         "snippet": item.snippet or "",
         "status": item.status,
         "filename": week_file.original_name if week_file else None,
+        "source_file": week_file.original_name if week_file else None,
         "classified_type": week_file.classified_type if week_file else None,
         "published_task_id": item.published_task_id,
         "source": item.source or ("file" if item.file_id else "section_title"),
         "conflict_type": item.conflict_type or "",
         "conflict_note": item.conflict_note or "",
         "alternate_value": item.alternate_value or "",
+        "confidence": conf,
+        "auto_publish_eligible": auto_publish_eligible({
+            "due_at": item.due_at.isoformat() if item.due_at else None,
+            "conflict_type": item.conflict_type,
+            "confidence": conf if conf is not None else 0.0,
+        }),
     }
+    return payload
 
 
 def _get_module(db: Session, course_id: int, module_id: int) -> Module:
@@ -183,29 +203,46 @@ async def upload_week_files(
         db.flush()
         file_items = []
         for extracted in analysis["items"]:
+            due_raw = extracted.get("due_at")
+            due_at = datetime.fromisoformat(due_raw) if due_raw else None
+            conf = extracted.get("confidence")
+            conf_s = str(conf) if conf is not None else None
             item = FileExtraction(
                 file_id=row.id,
                 course_id=course_id,
                 module_id=module_id,
-                kind=extracted["kind"],
-                title=extracted["title"],
-                due_at=datetime.fromisoformat(extracted["due_at"]) if extracted.get("due_at") else None,
-                location=extracted.get("location") or "",
+                kind=extracted.get("kind") or extracted.get("type") or "assignment",
+                title=extracted.get("title") or extracted.get("name") or name,
+                due_at=due_at,
+                location=extracted.get("location") or extracted.get("venue") or "",
                 snippet=extracted.get("snippet") or "",
                 status="pending",
                 source="file",
                 conflict_type=extracted.get("conflict_type"),
                 conflict_note=extracted.get("conflict_note"),
                 alternate_value=extracted.get("alternate_value"),
+                confidence=conf_s,
             )
             db.add(item)
             db.flush()
+            if extracted.get("auto_publish_eligible") and due_at is not None:
+                item.status = "confirmed"
+                item.confirmed_by = current_user.id
+                item.confirmed_at = datetime.now(timezone.utc)
+                _publish_task(db, item, current_user)
             file_items.append(item)
             pending.append(_extraction_out(item, row))
         saved.append(_file_out(row, file_items, include_pending=True))
+        for warning in analysis.get("warnings") or []:
+            errors.append(f"{name}: {warning}")
 
     db.commit()
-    return {"files": saved, "extractions": pending, "errors": errors}
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "files": saved,
+        "extractions": pending,
+        "errors": errors,
+    }
 
 
 @router.get("/{course_id}/files")
@@ -260,7 +297,7 @@ def extract_module_text(
     course = _get_course_or_404(db, course_id)
     _require_course_teacher(current_user, course)
     module = _get_module(db, course_id, module_id)
-    rows = upsert_section_extractions(db, course_id, module.id, module.title, module.content or "")
+    rows = upsert_section_extractions(db, course_id, module.id, module.title, module.content or "", teacher=current_user)
     db.commit()
     pending = [row for row in rows if row.status == "pending"]
     return {

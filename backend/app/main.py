@@ -4,17 +4,36 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from .routers import auth, tasks, chat, attendance, courses, calendar, files
 from .db_setup import init_database
+from .database import settings
 from . import models  # noqa: F401
 import os
 
 app = FastAPI(title="VTC-SAS API", version="0.2.0")
 
+
+def _cors_origins():
+    raw = (getattr(settings, "cors_origins", "") or os.getenv("CORS_ORIGINS") or "").strip()
+    if raw:
+        return [part.strip() for part in raw.split(",") if part.strip()]
+    # Local static servers and the API itself. Codespaces / github.dev use the regex below.
+    return [
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:3000",
+        "http://localhost:3000",
+    ]
+
+
+# Do not use allow_origins=["*"] with credentials. Extra ports / Codespaces match the regex.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins(),
+    allow_origin_regex=r"https://.*\.(github\.dev|app\.github\.dev)|http://(127\.0\.0\.1|localhost):\d+",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],
 )
 
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
@@ -106,3 +125,13 @@ def startup():
     init_database()
     if not os.path.isdir(FRONTEND_DIR):
         print(f"Warning: frontend directory not found at {FRONTEND_DIR}")
+    try:
+        from .routers import auth as auth_mod
+        if getattr(auth_mod, "USING_DEMO_JWT_SECRET", False):
+            print(
+                "WARNING: JWT SECRET_KEY is using the built-in demo default. "
+                "Set SECRET_KEY in backend/.env for any shared deploy. "
+                "Demo logins teacher1/teacher1 and student1/student1 are for local demo only."
+            )
+    except Exception:
+        pass

@@ -6,11 +6,51 @@ into a week or topic so assignment and exam dates can be extracted and confirmed
 and seeds the eight real AY 2026/27 courses with known dates and conflict flags.
 
 It sits on top of the earlier demo-database / calendar / chatbot / school-IP
-attendance work, which is already on `main`. This branch has a **local commit
-only**. It was **not pushed**. Commit and push from your own machine when you
-are ready.
+attendance work and the simplified Moodle UI already on `main`. The
+`feat/json-extract-deepseek-security` branch adds a unified extraction JSON
+schema, optional DeepSeek enhancement, auto-publish rules, and login security
+hardening. This branch has a **local commit only**. It was **not pushed**.
 
 ## What is new
+
+## Extraction JSON schema (P0)
+
+Week file drops and section-title extraction share one contract
+(`schema_version` **1.0** in `backend/app/extract_schema.py`):
+
+- **File types:** `.docx`, `.xlsx`, `.pptx`, `.pdf` (same as before). Older
+  `.doc` / `.xls` / `.ppt` are rejected with the newer-format message.
+- **Flow:** local text extract → classify (notes / assignment brief / exam
+  schedule) → heuristic dates → optional DeepSeek pass (`deepseek-chat` via
+  `DEEPSEEK_API_KEY`) on scrubbed teaching text only (rosters / emails /
+  student-id lines are stripped; never send classmate lists).
+- **Item fields:** `type`/`kind`, `name`/`title`, `due_at` (preferred
+  official), `venue`/`location`, `source_file`, `confidence` (0–1),
+  `conflict_type` (`year` / `time` / empty), `conflict_note`,
+  `alternate_value`, `snippet`, `auto_publish_eligible`.
+- **Auto-publish:** only when `confidence >= 0.85` **and** there is no
+  conflict **and** a due date exists. Year/time conflicts (e.g. ITP4120
+  2025 vs 2026, FYP Interim 08:30 vs 23:59) and low confidence stay
+  **pending** until the teacher confirms.
+- **Google Doc / Drive links:** not fetched. The teacher is told to download
+  and upload, or enter the date by hand.
+- **Scanned PDFs:** fail honestly (no OCR yet) — empty/image-only PDFs return
+  `readable: false` and a clear warning.
+- Without `DEEPSEEK_API_KEY`, heuristics still run; chat stays 503 until the
+  key is set.
+
+## Login security (P0)
+
+- Registration always creates a **student**. The role picker was removed; the
+  API ignores any client-supplied teacher role.
+- JWT `SECRET_KEY` comes from the environment (see `.env.example`). Empty key
+  in development uses a demo default and prints a startup warning;
+  `APP_ENV=production` refuses to start without a real secret.
+- CORS is no longer `allow_origins=["*"]`. Defaults cover localhost ports plus
+  a Codespaces / github.dev regex; override with `CORS_ORIGINS`.
+- The sign-in page warns that `teacher1` / `student1` demo passwords are for
+  local demonstration only.
+
 
 - The gold icon rail is gone. Every page uses one thin white top bar and text
   links. The page background is `--surface-alt` (`#fbfaf8`); cards stay white.
@@ -188,13 +228,16 @@ has an enabled row.
 
 ## Chatbot key
 
-Copy `backend/.env.example` to `backend/.env` and set `DEEPSEEK_API_KEY`.
-Do not commit `.env`. Without the key, the API starts normally but
-`POST /api/chat/` returns HTTP 503 until the key is set.
+Copy `backend/.env.example` to `backend/.env`. Set `DEEPSEEK_API_KEY` for
+chat and for stronger date extraction. Set `SECRET_KEY` for any shared
+deploy (`APP_ENV=production` requires it). Do not commit `.env`. Without
+the DeepSeek key, the API starts normally, file heuristics still work,
+and `POST /api/chat/` returns HTTP 503 until the key is set.
 
 ## School IP attendance
 
-The seed inserts `172.30.82.0/23` (school LAN) as an enabled row. That
+The seed inserts `172.30.82.0/23` labelled as an **unverified example**
+(school LAN). That
 **turns enforcement on**: a student check-in from any other IP returns
 HTTP 403 (`Attendance can only be marked from a school computer.`).
 Teachers are not gated.

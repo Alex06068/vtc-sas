@@ -6,7 +6,8 @@ class UserCreate(BaseModel):
     username: str
     email: str
     password: str
-    role: str = "student"
+    # Ignored on register — new accounts are always students.
+    role: Optional[str] = None
 
 class Token(BaseModel):
     access_token: str

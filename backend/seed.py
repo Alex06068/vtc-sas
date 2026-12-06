@@ -62,7 +62,7 @@ HK_HOLIDAYS_2026 = [
 ]
 
 SCHOOL_CIDR = "172.30.82.0/23"
-SCHOOL_LABEL = "school LAN"
+SCHOOL_LABEL = "unverified example (school LAN — confirm before relying on it)"
 
 
 def _hash(password: str) -> str:

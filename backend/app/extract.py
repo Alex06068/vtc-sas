@@ -1,7 +1,9 @@
 """Read Office/PDF week files and pull out assignment and exam dates.
 
-Heuristic only: filename and text keywords, plus nearby dates, times and venues.
-Teachers always confirm before anything is shown to students as a due item.
+Local heuristics first (filename, keywords, nearby dates/times/venues), then an
+optional DeepSeek pass that returns the unified JSON schema in extract_schema.
+High-confidence items with no year/time conflict may auto-publish; otherwise
+teachers confirm before students see the due item.
 """
 from __future__ import annotations
 
@@ -11,6 +13,13 @@ from pathlib import Path
 from typing import List, Optional
 
 from dateutil import parser as date_parser
+
+from .extract_schema import (
+    build_extraction_result,
+    find_google_or_external_links,
+    looks_like_scanned_pdf,
+    normalize_item,
+)
 
 HK = timezone(timedelta(hours=8))
 
@@ -181,9 +190,9 @@ def _text_pdf(path: str) -> str:
     reader = PdfReader(path)
     parts: List[str] = []
     for page in reader.pages:
-        text = page.extract_text() or ""
-        if text.strip():
-            parts.append(text.strip())
+        page_text = page.extract_text() or ""
+        if page_text.strip():
+            parts.append(page_text.strip())
     return "\n".join(parts)
 
 
@@ -412,17 +421,80 @@ def extract_items(filename: str, text: str, classified: Optional[str] = None) ->
     return items
 
 
-def analyse_file(path: str, filename: str) -> dict:
-    text = extract_text(path, filename)
-    classified = classify(filename, text)
-    return {
-        "filename": filename,
-        "classified_type": classified,
-        "classified_label": CLASS_LABELS.get(classified, classified),
-        "text_preview": (text or "")[:400],
-        "items": extract_items(filename, text, classified),
-        "readable": bool(text) and not text.startswith("[Could not read file:"),
-    }
+def analyse_file(path: str, filename: str, *, use_deepseek: bool = True) -> dict:
+    """Extract dates from an uploaded Office/PDF file into the unified schema."""
+    raw_text = extract_text(path, filename)
+    warnings: List[str] = []
+    readable = bool(raw_text) and not str(raw_text).startswith("[Could not read file:")
+
+    if looks_like_scanned_pdf(filename, raw_text or ""):
+        return build_extraction_result(
+            filename=filename,
+            classified_type=CLASS_NOTES,
+            classified_label=CLASS_LABELS[CLASS_NOTES],
+            text_preview="",
+            items=[],
+            readable=False,
+            warnings=[
+                "This PDF looks scanned or image-only. Text could not be read "
+                "(OCR is not enabled yet). Download an editable copy, or enter "
+                "the date by hand."
+            ],
+            enhancement="heuristic",
+        )
+
+    if not readable:
+        return build_extraction_result(
+            filename=filename,
+            classified_type=CLASS_NOTES,
+            classified_label=CLASS_LABELS[CLASS_NOTES],
+            text_preview=(raw_text or "")[:400],
+            items=[],
+            readable=False,
+            warnings=["Could not read this file. Try another format or enter the date by hand."],
+            enhancement="heuristic",
+        )
+
+    g_links = find_google_or_external_links(raw_text)
+    if g_links and len((raw_text or "").strip()) < 80:
+        warnings.append(
+            "This file mostly points at a Google Doc or Drive link. "
+            "Download the document and upload the .docx/.pdf, or enter the date by hand."
+        )
+    elif g_links:
+        warnings.append(
+            "A Google Doc / Drive link was found. Linked docs are not fetched; "
+            "dates are taken only from text inside this upload."
+        )
+
+    classified = classify(filename, raw_text)
+    items = extract_items(filename, raw_text, classified)
+    result = build_extraction_result(
+        filename=filename,
+        classified_type=classified,
+        classified_label=CLASS_LABELS.get(classified, classified),
+        text_preview=(raw_text or "")[:400],
+        items=items,
+        readable=True,
+        warnings=warnings,
+        enhancement="heuristic",
+    )
+    # Attach raw text for optional DeepSeek (not returned to the client).
+    result["_raw_text"] = raw_text
+
+    if use_deepseek:
+        try:
+            from .deepseek_extract import deepseek_configured, enhance_with_deepseek
+
+            if deepseek_configured():
+                enhanced = enhance_with_deepseek(filename, raw_text, result)
+                enhanced.pop("_raw_text", None)
+                return enhanced
+        except Exception:
+            pass
+
+    result.pop("_raw_text", None)
+    return result
 
 
 def _item_due(item: dict) -> Optional[datetime]:
@@ -553,24 +625,43 @@ def annotate_conflicts(text: str, items: List[dict]) -> List[dict]:
     return items
 
 
-def extract_from_section(title: str, content: str = "") -> dict:
+def extract_from_section(title: str, content: str = "", *, use_deepseek: bool = False) -> dict:
     """Pull dates from a section title and description text (no uploaded file)."""
     combined = "\n".join(part.strip() for part in (title or "", content or "") if part and part.strip())
+    warnings: List[str] = []
+    g_links = find_google_or_external_links(combined)
+    if g_links and not _DATE_TOKEN.search(combined or ""):
+        warnings.append(
+            "Only a Google Doc or external link was found — dates cannot be extracted "
+            "from the link. Download the file and upload it, or enter the date by hand."
+        )
     classified = classify("section.txt", combined)
     items = extract_items(title or "section", combined, classified)
     for item in items:
         item["source"] = "section_title" if title and title.strip() in combined else "description"
         if title and title.strip() and title.strip() in (item.get("snippet") or combined):
-            # Prefer section_title when the date is in the heading, else description.
             if _DATE_TOKEN.search(title or ""):
                 item["source"] = "section_title"
             elif _DATE_TOKEN.search(content or ""):
                 item["source"] = "description"
             else:
                 item["source"] = "section_title"
-    return {
-        "classified_type": classified,
-        "classified_label": CLASS_LABELS.get(classified, classified),
-        "items": items,
-        "text_preview": combined[:400],
-    }
+    result = build_extraction_result(
+        filename=title or "section",
+        classified_type=classified,
+        classified_label=CLASS_LABELS.get(classified, classified),
+        text_preview=combined[:400],
+        items=items,
+        readable=True,
+        warnings=warnings,
+        enhancement="heuristic",
+    )
+    if use_deepseek and combined.strip():
+        try:
+            from .deepseek_extract import deepseek_configured, enhance_with_deepseek
+
+            if deepseek_configured():
+                return enhance_with_deepseek(title or "section", combined, result)
+        except Exception:
+            pass
+    return result

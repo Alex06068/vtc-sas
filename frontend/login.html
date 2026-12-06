@@ -24,6 +24,7 @@
 
         <h1>Sign in</h1>
         <p class="login-sub">Use your account to view your courses, assignments and attendance records.</p>
+        <p class="login-demo-warn" role="note">Demo only: <code>teacher1</code> / <code>teacher1</code> and <code>student1</code> / <code>student1</code>. Change these before any shared deploy.</p>
 
         <form id="login-form" novalidate>
           <div class="form-error" id="login-error" role="alert"></div>
@@ -53,13 +54,7 @@
               <label for="register-password">Password</label>
               <input id="register-password" name="password" type="password" autocomplete="new-password" required>
             </div>
-            <div class="field">
-              <label for="register-role">Role</label>
-              <select id="register-role" name="role">
-                <option value="student" selected>Student</option>
-                <option value="teacher">Teacher</option>
-              </select>
-            </div>
+            <p class="login-register-note">New accounts are students. Teachers are created by an administrator.</p>
             <button class="btn btn-primary" id="register-submit" type="submit">Create account</button>
           </form>
         </div>

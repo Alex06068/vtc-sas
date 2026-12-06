@@ -167,7 +167,7 @@
       throw new ApiError('Registration succeeded but no access_token was returned.', 0, data);
     }
     setToken(token);
-    setUser({ username: payload.username, role: payload.role });
+    setUser({ username: payload.username, role: payload.role || 'student' });
     return data;
   }
 

@@ -56,6 +56,7 @@ def _sqlite_allow_null_file_id():
             conflict_type VARCHAR,
             conflict_note TEXT,
             alternate_value VARCHAR,
+            confidence VARCHAR,
             FOREIGN KEY(file_id) REFERENCES week_files (id),
             FOREIGN KEY(course_id) REFERENCES courses (id),
             FOREIGN KEY(module_id) REFERENCES modules (id),
@@ -71,7 +72,7 @@ def _sqlite_allow_null_file_id():
             "id", "file_id", "course_id", "module_id", "kind", "title", "due_at",
             "location", "snippet", "status", "published_task_id", "confirmed_by",
             "confirmed_at", "created_at", "source", "conflict_type",
-            "conflict_note", "alternate_value",
+            "conflict_note", "alternate_value", "confidence",
         ]
         parts = []
         for name in dest:
@@ -108,6 +109,7 @@ def ensure_new_columns():
     _sqlite_add_column("file_extractions", "conflict_type", "conflict_type VARCHAR")
     _sqlite_add_column("file_extractions", "conflict_note", "conflict_note TEXT")
     _sqlite_add_column("file_extractions", "alternate_value", "alternate_value VARCHAR")
+    _sqlite_add_column("file_extractions", "confidence", "confidence VARCHAR")
     _sqlite_allow_null_file_id()
 
 

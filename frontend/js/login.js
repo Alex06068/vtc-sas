@@ -108,7 +108,6 @@
       const username = document.getElementById('register-username').value.trim();
       const email = document.getElementById('register-email').value.trim();
       const password = document.getElementById('register-password').value;
-      const role = document.getElementById('register-role').value;
 
       if (!username || !email || !password) {
         showFormError(registerError, 'Username, email and password are all required.');
@@ -116,7 +115,8 @@
       }
 
       setBusy(registerSubmit, true, 'Creating account…');
-      window.Api.register({ username: username, email: email, password: password, role: role })
+      // Role is fixed to student on the server; registration cannot self-assign teacher.
+      window.Api.register({ username: username, email: email, password: password })
         .then(function () {
           window.location.replace('index.html');
         })

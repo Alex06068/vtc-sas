@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import Optional, List
 from ..database import get_db, settings
-from ..models import Task, User, Course, Enrollment, ChatMessage
+from ..models import Task, User, Course, Enrollment, ChatMessage, FileExtraction
+from ..extract_schema import confirmed_items_brief
 from .auth import get_current_user
 from .attendance import record_checkin
 from ..school_ip import require_school_ip_for_student
@@ -289,7 +290,35 @@ def chat(
     history = _load_history(db, current_user.id, sid)
     _save_message(db, current_user.id, sid, "user", text)
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [{"role": "user", "content": text}]
+    system = SYSTEM_PROMPT
+    try:
+        # Tiny hook: confirmed extractions only (no pending / no rosters).
+        course_ids = [
+            e.course_id
+            for e in db.query(Enrollment).filter(Enrollment.user_id == current_user.id).all()
+        ]
+        taught = [
+            c.id
+            for c in db.query(Course).filter(Course.teacher_id == current_user.id).all()
+        ]
+        ids = list({*course_ids, *taught})
+        if ids:
+            rows = (
+                db.query(FileExtraction)
+                .filter(
+                    FileExtraction.course_id.in_(ids),
+                    FileExtraction.status == "confirmed",
+                )
+                .order_by(FileExtraction.due_at.asc(), FileExtraction.id.asc())
+                .limit(12)
+                .all()
+            )
+            brief = confirmed_items_brief(rows)
+            if brief:
+                system = SYSTEM_PROMPT + "\n\nConfirmed course dates the student may ask about:\n" + brief
+    except Exception:
+        system = SYSTEM_PROMPT
+    messages = [{"role": "system", "content": system}] + history + [{"role": "user", "content": text}]
     try:
         response = client.chat.completions.create(
             model="deepseek-chat",

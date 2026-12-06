@@ -154,6 +154,8 @@ class FileExtraction(Base):
     conflict_type = Column(String, nullable=True)
     conflict_note = Column(Text, nullable=True)
     alternate_value = Column(String, nullable=True)
+    # 0.0–1.0; high + no conflict may auto-publish
+    confidence = Column(String, nullable=True)
     confirmed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     confirmed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

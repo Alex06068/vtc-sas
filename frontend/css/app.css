@@ -979,3 +979,24 @@ label.choice { display: flex; align-items: center; gap: 8px; font-size: 14px; ma
   border-radius: 8px;
   font: inherit;
 }
+
+
+/* Demo credential warning on the sign-in card */
+.login-demo-warn {
+  margin: 0 0 1rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: #fff6e8;
+  border: 1px solid #f0d9a8;
+  color: #6a4b00;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.login-demo-warn code {
+  font-size: 0.85em;
+}
+.login-register-note {
+  margin: 0 0 0.85rem;
+  color: #5f6368;
+  font-size: 0.85rem;
+}
